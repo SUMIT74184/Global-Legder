@@ -1,4 +1,4 @@
-# The Global Ledger
+dock# The Global Ledger
 
 ![version](https://img.shields.io/badge/version-1.0.0-b5533c) ![astro](https://img.shields.io/badge/Astro-5-1d1d1d) ![payload](https://img.shields.io/badge/Payload_CMS-3.92-1d1d1d) ![postgres](https://img.shields.io/badge/Postgres-16-336791) ![node](https://img.shields.io/badge/Node-24-417e38)
 
@@ -15,7 +15,7 @@ The look borrows from [cityrt.com](https://cityrt.com): a hand-drawn "sketch" in
 
 Plan: [The Global Ledger — Research Website Plan](https://claude.ai/artifact/UBNekieKnGfzNCf89xqVDJ)
 
-**Contents:** [Quick start](#quick-start) · [Daily use](#daily-use) · [Version 1.0](#version-10--complete-29-oct-2026) · [Deployment](#deployment) · [Still missing](#still-missing-to-reach-a-complete-public-launch) · [Roadmap](#roadmap-after-launch) · [How it fits together](#how-it-fits-together) · [Project layout](#project-layout)
+**Contents:** [Quick start](#quick-start) · [Daily use](#daily-use) · [Version 1.0](#version-10--complete-29-oct-2026) · [Deployment](#deployment-vercel--neon--cloudflare) · [Pending work](#pending-work) · [Roadmap](#roadmap-after-launch) · [How it fits together](#how-it-fits-together) · [Project layout](#project-layout)
 
 ## Quick start
 
@@ -37,20 +37,19 @@ pnpm dev       # the site on http://localhost:4321, admin at http://localhost:43
 
 `pnpm build` needs the CMS running, because it pulls every published piece at build time. It also builds the search index (Pagefind) and the share images. `pnpm start` runs the built server.
 
-**Analytics (optional):** `pnpm analytics` starts Umami at `http://localhost:3001`. Log in with Umami's default account (`admin` / `umami`) and **change that password first**. Then add a website and copy its tracking script URL and website ID into `.env` as `PUBLIC_UMAMI_SRC` and `PUBLIC_UMAMI_WEBSITE_ID`. Analytics stays off until both are set; it sets no cookies and respects Do Not Track.
-
 ### Scripts
 
 | Command | What it does |
 |---|---|
-| `pnpm db` | Start Postgres (and Umami's database) in Docker |
+| `pnpm db` | Start Postgres in Docker |
 | `pnpm cms` | Run Payload in dev mode on `:3000` |
 | `pnpm seed` | Add the demo piece and profile |
 | `pnpm dev` | Run the site in dev mode on `:4321` (proxies `/admin` and `/cms-api`) |
-| `pnpm build` | Build the site and the Pagefind search index (CMS must be running) |
+| `pnpm build` | Build the site and the Pagefind search index (CMS must be running). On Vercel it also forwards `/admin` to the CMS (`scripts/postbuild.mjs`) |
 | `pnpm start` | Run the built site (`dist/server/entry.mjs`) |
-| `pnpm analytics` | Start Umami on `:3001` |
 | `pnpm --dir cms build` / `start` | Build / run the CMS for production |
+| `pnpm --dir cms run build:vercel` | Run database migrations, then build (Vercel's build command for the CMS) |
+| `pnpm --dir cms payload migrate:create <name>` | **After every collection or field change**: write a new migration and commit it |
 | `pnpm --dir cms generate:types` / `generate:importmap` | Run after changing collections, fields or admin components |
 
 ### Environment variables
@@ -58,13 +57,14 @@ pnpm dev       # the site on http://localhost:4321, admin at http://localhost:43
 | File | Variable | Used for |
 |---|---|---|
 | `.env` | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | The Postgres container |
-| `.env` | `PAYLOAD_URL` | Where the site reaches Payload (server side; `http://localhost:3000`) |
-| `.env` | `UMAMI_APP_SECRET` | Umami's signing secret (`openssl rand -hex 32`) |
-| `.env` | `PUBLIC_UMAMI_SRC`, `PUBLIC_UMAMI_WEBSITE_ID` | Turn on analytics. **Inlined at build time**, so rebuild after changing them |
+| `.env` | `PAYLOAD_URL` | Where the site reaches Payload (server side; `http://localhost:3000`, on Vercel the CMS project's `https://` address) |
+| `.env` | `SITE_URL` | The public address. Empty in dev; on Vercel defaults to the project's `*.vercel.app` address |
 | `cms/.env` | `DATABASE_URL` | Payload's Postgres connection |
 | `cms/.env` | `PAYLOAD_SECRET` | Signs login tokens (`openssl rand -hex 32`, different per environment) |
 | `cms/.env` | `PAYLOAD_PUBLIC_URL` | The **site's** public address (`http://localhost:4321` in dev, `https://your-domain` in production) |
-| `cms/.env` | `DEPLOY_HOOK_URL` | Optional: URL to POST to when a published piece changes, to rebuild the site |
+| `cms/.env` | `DEPLOY_HOOK_URL` | Optional: the site's Vercel deploy hook, called when published content or the profile changes |
+| `cms/.env` | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL` | Uploads on Cloudflare R2. Empty `R2_BUCKET` = uploads stay in `cms/media/` |
+| `cms/.env` | `RESEND_API_KEY`, `EMAIL_FROM` | Password-reset emails through Resend. Without a key, Payload logs that an email was sent (address and subject only) |
 
 ## Daily use
 
@@ -79,7 +79,8 @@ pnpm dev       # the site on http://localhost:4321, admin at http://localhost:43
 - **Profile**: Admin → Globals → Researcher profile.
 - **Editors**: create a user in Admin → Users and set Role to Editor. Editors can write and publish but can't delete pieces or change roles.
 - **Readers** sign up on the site (`/signup/`). They can save pieces, choose newsletter topics, change their name and password, and delete their account at `/account/`. They can't open the admin panel.
-- In dev, edits show on the site on the next page load. In production, public pages are pre-built, so a **rebuild** is needed after publishing (see [Rebuild on publish](#7-rebuild-on-publish)).
+- In dev, edits show on the site on the next page load. In production, public pages are pre-built: publishing, unpublishing or deleting a piece, or saving the profile, triggers a rebuild through `DEPLOY_HOOK_URL` (about a minute).
+- **Changing collections or fields**: in dev Payload updates the local database by itself, but production only changes through migrations. Run `pnpm --dir cms payload migrate:create <name>` and commit the file; Vercel applies it on the next CMS deploy.
 
 ## Version 1.0 — complete (29 Oct 2026)
 
@@ -94,7 +95,7 @@ Version 1 covers the full writing-to-reading loop: write in the admin, preview, 
 | Search | Pagefind index built after `astro build`, one per language, at `/search/` and `/hi/search/` |
 | Maps | MapLibre with OpenFreeMap tiles (no key) recoloured to the site palette and theme; routes draw themselves, then the places drop in; loads only when a map nears the screen |
 | SEO | Share image per piece (and per Hindi piece) at `/og/…png`; JSON-LD for the site (with search), each piece (Article/Report with citations) and the profile (Person); sitemap with language alternates; RSS |
-| Analytics | Umami (self-hosted, Docker), switched on by two `.env` values |
+| Analytics | None for now (Umami removed on 4 Nov 2026 until traffic justifies it) |
 | Roles | Admin (everything), Editor (write + publish), Reader (own account). Enforced in `cms/src/access.ts` |
 | Accounts | Signup, login, logout, saved pieces (Save button on every piece), newsletter topics, name and password change, account deletion |
 | Sessions | Payload JWT in an HTTP-only, SameSite=Lax cookie (Secure in production) that only the site's server reads; a non-secret `gl_session` flag lets static pages show "Account" |
@@ -119,263 +120,152 @@ Version 1 covers the full writing-to-reading loop: write in the admin, preview, 
 **Not checked yet:**
 - Password reset email (no email service yet).
 - The live-preview pane opened inside the admin by hand (the preview page and its reload script were tested separately).
-- Analytics with a real Umami website ID.
 - A real phone.
 - Lighthouse scores.
-- Anything on a production server (no deployment yet).
+- Anything on Vercel (not deployed yet). The Vercel build output was checked locally: search index location and the `/admin` route.
 
-## Deployment
+## Deployment (Vercel + Neon + Cloudflare)
 
-### Recommended setup: one VPS
-
-The site is a Node server (Astro's `@astrojs/node` adapter), the CMS is a Next.js server, uploads are stored on disk, and Umami needs Postgres too. All of that fits on **one small Linux server**, with Caddy in front for HTTPS:
+The site is ready to deploy on free tiers: **Vercel Hobby** (site and CMS), **Neon** (Postgres), **Cloudflare R2** (uploads) and **Resend** (email). Moving to Vercel Pro ($20/month) is needed only once the site makes money: ads, sponsorships, affiliate links or paid reports.
 
 ```
-                   https://your-domain
-                          │
-                     Caddy (:443)  ── automatic HTTPS (Let's Encrypt)
-              ┌───────────┴─────────────┐
-   /admin /cms-api /_next          everything else
-              │                         │
-     Payload CMS :3000            Astro site :4321
-              │                         │ (server side, PAYLOAD_URL)
-              └──────── Postgres :5433 (Docker) ── Umami :3001 (optional)
+                     https://your-domain  (Vercel project 1: the Astro site, repo root)
+                        │
+     /admin  /cms-api  /_next ──── forwarded ───> Vercel project 2: Payload CMS (cms/)
+                        │                              │            │
+     everything else: pre-built pages + functions      │            └─> Cloudflare R2 (uploads)
+     (login, signup, account, /api/*, previews)        └─> Neon Postgres
+                        │
+     images load straight from https://media.your-domain (R2), not through Vercel
 ```
 
-**Server:** Ubuntu 24.04, **2 vCPU / 4 GB RAM** at minimum, plus 4 GB swap (the Next.js build of the CMS is memory hungry), about 25 GB disk. Hetzner, DigitalOcean, Linode or an AWS Lightsail instance all work (roughly US$5–12 a month).
+### What is already done in the code
 
-#### 1. Before the first deploy (on your machine)
+- **Database migrations** in `cms/src/migrations/`. The CMS build on Vercel runs them first (`pnpm run build:vercel` = `payload migrate && next build`, set in `cms/vercel.json`). Tested against an empty database: all 31 tables are created.
+- **Adapter switch**: `astro.config.mjs` uses `@astrojs/vercel` when it builds on Vercel and `@astrojs/node` everywhere else, so `pnpm build` / `pnpm start` still work locally.
+- **`/admin` on the site's domain**: the Astro Vercel adapter ignores rewrites in `vercel.json`, so `scripts/postbuild.mjs` adds a route to the build output that forwards `/admin`, `/cms-api` and `/_next` to the CMS project (`PAYLOAD_URL`). It also builds the Pagefind search index in the right folder. The CMS accepts admin requests from the site's domain (`serverActions.allowedOrigins` in `cms/next.config.ts`).
+- **Domain from env**: `SITE_URL`. Until it is set, Vercel builds use the project's `*.vercel.app` address, so you can deploy before buying a domain.
+- **Uploads on Cloudflare R2** (`@payloadcms/storage-s3` in `cms/src/payload.config.ts`), switched on by `R2_BUCKET`. Files load straight from R2's public address. Uploads go from the browser to R2 directly, so files over Vercel's 4.5 MB request limit still work. Without `R2_BUCKET` (dev), uploads stay in `cms/media/`.
+- **Email through Resend** (`@payloadcms/email-resend`), switched on by `RESEND_API_KEY`.
+- **Forgot password**: `/forgot/` and `/reset/` pages; the email links to the site, so readers can reset too. Links last one hour and work once.
+- **Rebuild on publish**: publishing, unpublishing or deleting a piece, or saving the profile, calls `DEPLOY_HOOK_URL`.
+- **Abuse protection**: accounts lock for 10 minutes after 5 wrong passwords; a hidden honeypot field stops simple signup bots; cross-site form posts are rejected.
+- **Privacy policy** (`/privacy/`) and **terms** (`/terms/`, including a "not financial advice" section), linked from the footer and the signup form.
 
-These must be done once, in the code, before a server can run it:
+### Your steps (in this order)
 
-1. **Set the domain.** In `astro.config.mjs` set `SITE_URL` to `https://your-domain` (it also feeds `security.allowedDomains`). In `deploy/Caddyfile` replace `thegloballedger.example`.
-2. **Create database migrations.** Payload only creates tables automatically in dev. In production (`NODE_ENV=production`) it expects migrations, and there are none yet:
-   ```bash
-   pnpm db && pnpm --dir cms payload migrate:create initial   # writes cms/src/migrations/
+You'll need accounts on GitHub (done), **Vercel**, **Neon**, **Cloudflare** and **Resend**. Keep a note of each value as you go.
+
+#### 1. Secrets
+Generate a new CMS secret (don't reuse the dev one):
+```bash
+openssl rand -hex 32        # → PAYLOAD_SECRET
+```
+
+#### 2. Neon (database)
+1. neon.tech → New project, region **AWS Asia Pacific (Singapore)** or the one nearest your readers. Use the same region for both Vercel projects (Settings → Functions → Region).
+2. Copy the **pooled** connection string (Connection details → "Pooled connection"; the host contains `-pooler`). That is `DATABASE_URL`.
+
+#### 3. Cloudflare R2 (uploads)
+1. Cloudflare dashboard → R2 → enable it (asks for a card; free up to 10 GB, no charge for downloads).
+2. Create a bucket, e.g. `ledger-media` → `R2_BUCKET`. Your account ID is shown on the R2 page → `R2_ACCOUNT_ID`.
+3. Bucket → Settings → **Public access**: connect a custom domain such as `media.your-domain` (needs the domain on Cloudflare DNS). Until you have a domain, enable the `r2.dev` URL for testing only. That address → `R2_PUBLIC_URL` (no trailing slash).
+4. Bucket → Settings → **CORS policy**, so the admin can upload straight to R2 (add your real domain when you have it):
+   ```json
+   [{ "AllowedOrigins": ["https://your-site.vercel.app", "https://your-domain"],
+      "AllowedMethods": ["PUT", "GET"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3600 }]
    ```
-   Commit `cms/src/migrations/`. From now on, every time you change a collection or field: run `migrate:create` again and commit the new file.
-3. **Decide about `cms/media/`.** Uploads live there and the folder is **not** git-ignored (it holds your profile photo and the demo files). Either add `media/` to `cms/.gitignore` and copy uploads to the server separately, or move uploads to object storage (see [Still missing](#still-missing-to-reach-a-complete-public-launch)).
-4. **Put the code in Git** and push to a private GitHub repository:
-   ```bash
-   git init && git add . && git commit -m "The Global Ledger v1.0.0"
-   ```
-   Both `.env` files and `backups/` are git-ignored. Check `git status` before the first commit anyway.
+5. R2 → Manage API tokens → Create token, **Object Read & Write**, only this bucket → `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
 
-#### 2. Prepare the server
+#### 4. Vercel project 2: the CMS (deploy this first)
+1. Vercel → Add New → Project → import `Global-Legder`. **Root Directory: `cms`**. Framework: Next.js. The build command comes from `cms/vercel.json`.
+2. Settings → General → **Node.js version: 24.x**.
+3. Environment variables (Production):
 
-```bash
-# as root, once
-adduser ledger && usermod -aG sudo,docker ledger
-apt update && apt install -y git curl ufw
-curl -fsSL https://get.docker.com | sh
-apt install -y caddy            # see caddyserver.com/docs/install for the apt repo
-ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw enable
-fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
-echo '/swapfile none swap sw 0 0' >> /etc/fstab
+   | Name | Value |
+   |---|---|
+   | `DATABASE_URL` | Neon pooled string |
+   | `PAYLOAD_SECRET` | from step 1 |
+   | `PAYLOAD_PUBLIC_URL` | the **site's** address: `https://<site-project>.vercel.app` for now, later `https://your-domain` |
+   | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL` | from step 3 |
+   | `RESEND_API_KEY`, `EMAIL_FROM` | from step 7 (can be added later) |
+   | `DEPLOY_HOOK_URL` | from step 6 (added later) |
 
-# as ledger
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash && source ~/.bashrc
-nvm install 24 && corepack enable
-```
+   You don't know the site's address yet: pick the site project's name now (step 5), and its address will be `https://<that-name>.vercel.app`.
+4. Deploy. The build log should show `Migrated: 20261031_101459_initial`. Note the CMS address, e.g. `https://ledger-cms.vercel.app`.
 
-Point the domain's **DNS A record** (and AAAA if you have IPv6) at the server's IP.
+#### 5. Vercel project 1: the site
+1. Add New → Project → import the same repository. **Root Directory: the repo root**. Framework: Astro.
+2. Node.js version **24.x**.
+3. Environment variables:
 
-#### 3. Get the code and configure it
+   | Name | Value |
+   |---|---|
+   | `PAYLOAD_URL` | the CMS address from step 4 (`https://…`, no trailing slash) |
+   | `SITE_URL` | leave empty until the domain is live, then `https://your-domain` |
+4. Deploy. The build log should end with `/admin, /cms-api and /_next now route to https://…`.
 
-```bash
-git clone git@github.com:<you>/the-global-ledger.git ~/ledger && cd ~/ledger
-pnpm install --frozen-lockfile && pnpm --dir cms install --frozen-lockfile
-cp .env.example .env && cp cms/.env.example cms/.env
-```
+#### 6. Right after the first deploy
+1. Open `https://<site>/admin` **immediately** and create your account. The first account becomes the admin.
+2. Site project → Settings → Git → **Deploy Hooks** → create one (branch `main`). Put its URL in the CMS project as `DEPLOY_HOOK_URL` and redeploy the CMS.
+3. Fill in the researcher profile and write or publish a piece. The site rebuilds by itself in about a minute.
+4. The demo piece only exists if you run `pnpm seed` against Neon. If you do, unpublish it before launch.
 
-Production values (generate **new** secrets; never reuse the dev ones):
+#### 7. Resend (email)
+1. resend.com → add and verify your domain (DNS records; easy if the domain is on Cloudflare).
+2. Create an API key → `RESEND_API_KEY`. Set `EMAIL_FROM` to e.g. `no-reply@your-domain`. Add both to the CMS project and redeploy.
+3. Before a domain is verified, Resend only delivers to your own address, so test "Forgot password" with it.
 
-```ini
-# .env
-POSTGRES_USER=ledger
-POSTGRES_PASSWORD=<long random>
-POSTGRES_DB=ledger
-PAYLOAD_URL=http://localhost:3000
-UMAMI_APP_SECRET=<openssl rand -hex 32>
-PUBLIC_UMAMI_SRC=https://stats.your-domain/script.js     # once Umami is set up
-PUBLIC_UMAMI_WEBSITE_ID=<from Umami>
+#### 8. Domain (when you buy one)
+1. Buying it through Cloudflare (at cost) keeps DNS, R2 and Resend in one place.
+2. Site project → Settings → Domains → add `your-domain` (and `www`), and add the DNS records Vercel shows. In Cloudflare, set those records to **DNS only** (grey cloud).
+3. Update: `SITE_URL` (site), `PAYLOAD_PUBLIC_URL` (CMS), the R2 custom domain + `R2_PUBLIC_URL`, and the R2 CORS list. Redeploy both projects.
 
-# cms/.env
-DATABASE_URL=postgres://ledger:<same password>@127.0.0.1:5433/ledger
-PAYLOAD_SECRET=<openssl rand -hex 32>
-PAYLOAD_PUBLIC_URL=https://your-domain
-DEPLOY_HOOK_URL=
-```
+#### 9. Firewall
+**Rate limiting**: site project → Firewall → add a rule: path starts with `/api/auth/` → rate limit (e.g. 10 requests a minute per IP) → deny. Add the same rule for `/cms-api/users/login` and `/cms-api/users/forgot-password`.
 
-#### 4. Database, CMS, site
+#### 10. Edit your details
+In `src/lib/site.ts`: `author` (your name), `youtube`, `github` and `contactEmail` (shown on the privacy and terms pages for data requests). Then read `/privacy/` and `/terms/` and adjust anything that doesn't fit. They are a starting point, not legal advice.
 
-```bash
-pnpm db                                    # Postgres (and Umami's DB) in Docker, bound to 127.0.0.1
-pnpm --dir cms payload migrate             # create the tables
-pnpm --dir cms build                       # NODE_ENV=production is set by next build
-```
+### Backups
 
-Then run both servers as **systemd** services so they restart on crash and on reboot. `/etc/systemd/system/ledger-cms.service`:
+- Neon keeps a short restore history on the free plan (point-in-time restore). For longer protection, export now and then: `pg_dump "<neon direct connection string>" > backups/neon-$(date +%F).sql` (use the non-pooled string for `pg_dump`).
+- R2 files are safe from Vercel redeploys. Copy them occasionally with `rclone` if you want a second copy.
 
-```ini
-[Unit]
-Description=The Global Ledger CMS (Payload)
-After=network.target docker.service
+### Running a server instead
 
-[Service]
-User=ledger
-WorkingDirectory=/home/ledger/ledger/cms
-Environment=NODE_ENV=production PORT=3000 HOSTNAME=127.0.0.1
-ExecStart=/home/ledger/.nvm/versions/node/v24.<x>/bin/pnpm start
-Restart=always
+`deploy/Caddyfile` and `pnpm build` / `pnpm start` (Node adapter) still work for a single Linux server, if you ever move off Vercel.
 
-[Install]
-WantedBy=multi-user.target
-```
+## Pending work
 
-`/etc/systemd/system/ledger-site.service`:
+### Done for deployment (31 Oct 2026)
+Migrations · Vercel adapter and `/admin` forwarding · Neon-ready database · R2 uploads · Resend email · forgot/reset password · rebuild on publish and profile save · honeypot · privacy and terms pages · `/admin` link on the account page fixed (it pointed at the CMS's own address).
 
-```ini
-[Unit]
-Description=The Global Ledger site (Astro)
-After=ledger-cms.service
+### Your side (see the steps above)
+- [ ] Create Neon, Cloudflare R2, Resend and Vercel accounts and fill in the environment variables
+- [ ] Deploy the CMS, then the site; create the admin account straight away
+- [ ] Create the Vercel deploy hook → `DEPLOY_HOOK_URL`
+- [ ] Buy the domain; update `SITE_URL`, `PAYLOAD_PUBLIC_URL`, R2 domain and CORS
+- [ ] Firewall rate-limit rules on Vercel
+- [ ] `src/lib/site.ts`: author, YouTube, GitHub, contact email
+- [ ] Researcher profile in the admin; review `/privacy/` and `/terms/`
 
-[Service]
-User=ledger
-WorkingDirectory=/home/ledger/ledger
-EnvironmentFile=/home/ledger/ledger/.env
-Environment=NODE_ENV=production HOST=127.0.0.1 PORT=4321
-ExecStart=/home/ledger/.nvm/versions/node/v24.<x>/bin/node dist/server/entry.mjs
-Restart=always
+### Not done yet (deliberately)
+- **Email verification at signup**: needs a `/verify/` page and a signup flow that waits for it, and existing accounts would have to be marked verified first. The honeypot and Vercel's firewall cover spam signups for now.
+- **Hindi login, signup, account, forgot/reset, privacy and terms pages**: these are English only.
 
-[Install]
-WantedBy=multi-user.target
-```
+### Next: testing and polish
+- [ ] Test on a real phone (Android and iPhone) and run Lighthouse
+- [ ] Test the whole flow on the live site: admin login through `/admin`, an upload larger than 4.5 MB, publish → automatic rebuild, signup, Save, forgot password with a real email, account deletion
+- [ ] Have someone check the Hindi in `src/lib/i18n.ts`
+- [ ] Submit `sitemap-index.xml` to Google Search Console
+- [ ] Confirm brand: palette, logo, favicon
 
-(`which node` shows the exact path to use.) Start the CMS, build the site against it, then start the site:
-
-```bash
-sudo systemctl daemon-reload && sudo systemctl enable --now ledger-cms
-pnpm build                                  # needs the CMS running
-sudo systemctl enable --now ledger-site
-```
-
-#### 5. Caddy (HTTPS and one domain)
-
-Copy `deploy/Caddyfile` to `/etc/caddy/Caddyfile` (with your domain), then `sudo systemctl reload caddy`. Caddy gets the certificate by itself. Recommended additions inside the site block:
-
-```caddy
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
-		X-Frame-Options SAMEORIGIN
-	}
-```
-
-For Umami, add a second block (and a DNS record for the subdomain):
-
-```caddy
-stats.your-domain {
-	reverse_proxy localhost:3001
-}
-```
-
-#### 6. Right after it is live
-
-1. Open `https://your-domain/admin` **immediately** and create the admin account (the first user becomes admin).
-2. Fill in the profile, write or import pieces, publish, and rebuild (next step).
-3. If you use Umami: `pnpm analytics`, open it, change the `admin`/`umami` password, add the site, put the two `PUBLIC_UMAMI_` values in `.env`, and rebuild.
-4. Test signup, login, Save, account deletion and a preview over HTTPS (the session cookie is `Secure` in production, so it only works over HTTPS).
-
-#### 7. Rebuild on publish
-
-Public pages are pre-built, so new or changed pieces appear only after `pnpm build` and a restart of the site. Until an automatic hook exists (see [Still missing](#still-missing-to-reach-a-complete-public-launch)), use this script, by hand or from cron:
-
-```bash
-# ~/ledger/deploy/rebuild.sh
-set -e
-cd ~/ledger
-pnpm build
-sudo systemctl restart ledger-site
-```
-
-`DEPLOY_HOOK_URL` in `cms/.env` is already called whenever a published piece changes, but it expects a hosted build service (Vercel, Cloudflare Pages, Render deploy hook). On a VPS, something on the server must receive that POST and run `rebuild.sh`.
-
-#### 8. Updating the site
-
-```bash
-cd ~/ledger && git pull
-pnpm install --frozen-lockfile && pnpm --dir cms install --frozen-lockfile
-pnpm --dir cms payload migrate              # apply new migrations, if any
-pnpm --dir cms build && sudo systemctl restart ledger-cms
-pnpm build && sudo systemctl restart ledger-site
-```
-
-#### 9. Backups
-
-The database and `cms/media/` are the only things that can't be rebuilt from Git. Back up both, daily, **off the server** (Backblaze B2, R2, S3, or another machine):
-
-```bash
-# crontab -e   (03:00 daily)
-0 3 * * * docker compose -f ~/ledger/docker-compose.yml exec -T db pg_dumpall -U ledger | gzip > ~/backups/db-$(date +\%F).sql.gz && tar czf ~/backups/media-$(date +\%F).tgz -C ~/ledger/cms media
-```
-
-Then sync `~/backups` off the server (e.g. `rclone`), and **test a restore once**.
-
-### Alternative: managed services
-
-If you'd rather not run a server:
-
-| Piece | Service | Changes needed |
-|---|---|---|
-| Postgres | Neon or Supabase | Only `DATABASE_URL` |
-| Media | Cloudflare R2 or S3 | Add `@payloadcms/storage-s3` to `cms/src/payload.config.ts` (local disk doesn't survive redeploys on these hosts) |
-| CMS | Railway, Render or Fly.io | Fix `cms/Dockerfile` first: add `output: 'standalone'` to `cms/next.config.ts` and change the base image from `node:22.23.4-alpine` to Node 24 |
-| Site | Same host as the CMS (Node), or Vercel / Netlify with `@astrojs/vercel` / `@astrojs/netlify` | Swap the adapter in `astro.config.mjs`; the platform's deploy hook becomes `DEPLOY_HOOK_URL` |
-| `/admin` on the site's domain | The site's host must proxy `/admin`, `/cms-api`, `/_next` to the CMS (Vercel rewrites, Netlify redirects with status 200) | Otherwise admin logins fail, because `PAYLOAD_PUBLIC_URL` must be the site's address |
-| Analytics | Umami Cloud (free tier) | Only the two `PUBLIC_UMAMI_` values |
-
-The site build must be able to reach the CMS over the network.
-
-## Still missing to reach a complete public launch
-
-Ordered by priority. **Blockers** stop the site from running or being safe in production; the rest are needed for a launch that feels finished.
-
-### Blockers (must do before going live)
-
-- [ ] **Database migrations**: `cms/src/migrations/` doesn't exist. Without it a production database has no tables ([step 1](#1-before-the-first-deploy-on-your-machine)).
-- [ ] **Real domain**: `SITE_URL` in `astro.config.mjs` is still `thegloballedger.example`. Sitemap, RSS, canonical links, share images and the CSRF allow-list all depend on it. Also update `deploy/Caddyfile`.
-- [ ] **Git repository**: the project isn't under version control yet. Without it you have no history, and no way to deploy or roll back.
-- [ ] **Production secrets**: new `PAYLOAD_SECRET`, Postgres and Umami passwords on the server.
-- [ ] **Rate limiting** on `/api/auth/*` (login, signup) and `/cms-api/users/login`, in Caddy (a rate-limit plugin) or Cloudflare in front. Without it, anyone can try passwords with no limit.
-- [ ] **Backups**: automated, off-server database and media backups, with one test restore.
-- [ ] **Remove the demo piece** "Inside a Ledger piece" (unpublish it, or keep it as a draft).
-
-### Needed for a complete launch
-
-- [ ] **Email service** (Resend, Postmark or SES) with a Payload email adapter. Until this exists, **forgotten passwords can't be reset** and emails aren't verified (`verify` TODO in `cms/src/collections/Users.ts`).
-- [ ] **Forgot-password and reset pages** on the site (`/forgot/`, `/reset/`).
-- [ ] **Privacy policy and terms pages**: the site stores accounts and runs analytics. India's DPDP Act and GDPR (for EU readers) expect a privacy notice saying what is stored and how to delete it. Link them from the footer and the signup form.
-- [ ] **Your details** in `src/lib/site.ts`: `author` (still "The Global Ledger"), `youtube` and `github` are empty TODOs.
-- [ ] **Researcher profile** filled in (Admin → Globals → Researcher profile).
-- [ ] **Hindi review** of the menu and label translations in `src/lib/i18n.ts`.
-- [ ] **Hindi login, signup and account pages** (English-only now, so Hindi readers drop into English to sign up).
-- [ ] **Automatic rebuild on publish** on the VPS: a small authenticated webhook endpoint (or a systemd path/timer) that runs `deploy/rebuild.sh`, so publishing doesn't need SSH.
-- [ ] **Media storage decision**: keep `cms/media/` on the server disk (and back it up), or move to Cloudflare R2 via `@payloadcms/storage-s3`.
-- [ ] **Fix or delete `cms/Dockerfile`**: it is the unmodified template and won't build as is (needs `output: 'standalone'`, Node 24).
-- [ ] **Uptime monitoring and error alerts**: e.g. UptimeRobot / Better Stack on `/` and `/admin`, plus a way to see server logs (`journalctl -u ledger-site -u ledger-cms`).
-- [ ] **Checks not yet done**: real phone (Android and iPhone), Lighthouse (performance, accessibility, SEO), live-preview pane inside the admin, analytics with a real website ID, and the whole flow over HTTPS on the server.
-- [ ] **Search console**: submit `sitemap-index.xml` to Google Search Console and Bing Webmaster Tools after launch.
-- [ ] **Brand**: confirm palette, logo, wordmark and favicon (the share image default is `public/og-default.svg`).
-
-### Engineering hygiene (recommended)
-
-- [ ] **Automated tests in the repo**: the 19-check end-to-end script that verified v1 isn't saved in the project. Add it (e.g. as Playwright tests) so it can run again before every release.
-- [ ] **CI** (GitHub Actions): install, type-check (`astro check`, `tsc` in `cms/`), lint and build on every push.
-- [ ] **A `LICENSE`** for the code, and a note on the content's licence (articles, charts, data).
-- [ ] **Dependency updates**: Dependabot or Renovate, especially for Payload and Next.js security fixes.
-- [ ] **CHANGELOG.md** to record what changes after 1.0.0.
+### Engineering hygiene
+- [ ] Save the end-to-end checks in the repo (Playwright) and run them in GitHub Actions
+- [ ] `LICENSE` (the repository is public)
+- [ ] Dependabot for Payload and Next.js security updates
+- [ ] Delete `cms/Dockerfile` (unmodified template; not used on Vercel)
 
 ## Roadmap (after launch)
 
@@ -401,10 +291,9 @@ Browser ──> Astro site (localhost:4321)
               ├─ /admin  /cms-api/*  /_next/*  ──> forwarded to Payload (same origin)
               ├─ /preview/articles/<id>/   (server-rendered, admin login cookie)
               └─ /hi/…  the same pages in Hindi
-Umami (localhost:3001) ──> Postgres, database "umami"
 ```
 
-- **One address.** The admin panel lives at `/admin` on the site. In dev, `integrations/cms-proxy.mjs` forwards `/admin`, `/cms-api` and Next's `/_next` assets to Payload; in production a reverse proxy does it (`deploy/Caddyfile`). Payload's API is at `/cms-api` because `/api` belongs to the site's own endpoints. `PAYLOAD_PUBLIC_URL` in `cms/.env` must be the site's address (`http://localhost:4321` in dev), or admin logins fail.
+- **One address.** The admin panel lives at `/admin` on the site. In dev, `integrations/cms-proxy.mjs` forwards `/admin`, `/cms-api` and Next's `/_next` assets to Payload; on Vercel a route added by `scripts/postbuild.mjs` does it (on a server, `deploy/Caddyfile`). Payload's API is at `/cms-api` because `/api` belongs to the site's own endpoints. `PAYLOAD_PUBLIC_URL` in `cms/.env` must be the site's address (`http://localhost:4321` in dev), or admin logins fail.
 - **Admin look.** The panel is Payload's own React app, so it can't reuse the site's Astro components. `cms/src/app/(payload)/custom.scss` gives it the site's paper-and-ink palette (light and dark), Inter and Pangolin fonts, clay buttons and springy cards; `cms/src/components/admin/` has the wordmark logo. The boiling sketch borders stay on the public site: on forms and tables they would make the editor harder to use.
 - The browser never calls the CMS directly. Site endpoints forward requests with the user's token, so the CMS needs no CORS setup.
 - Content comes only through `src/lib/articles.ts` and `src/lib/profile.ts`, which take a language. Hindi pages ask the CMS for Hindi with English fallback, and check separately which pieces have a Hindi title.
@@ -446,19 +335,21 @@ Keep `data-reveal` off elements that have their own hover movement (such as `.ca
 cms/                    Payload CMS (see cms/README.md)
 deploy/Caddyfile        production reverse proxy (site + /admin on one domain)
 integrations/           cms-proxy.mjs: /admin and /cms-api in dev
-docker-compose.yml      Postgres and Umami for local development (docker/: Umami database init)
+scripts/postbuild.mjs   after astro build: Pagefind index; on Vercel, forwards /admin to the CMS
+docker-compose.yml      Postgres for local development
 backups/                database dumps (git-ignored)
 src/
   components/   Header, Footer, ArticleCard, ArticleGrid, RichText/RichNode, LineChart, BarChart,
                 MapBlock, Timeline, Gallery, Footnotes, Note, Stamp, YouTube, SaveButton, AuthShell,
                 SourceList, Updates, Toc, HeroRoute
   views/        Home, Listing, Article, Profile, Search: each page, written once for both languages
-  layouts/BaseLayout.astro   head/SEO (hreflang, JSON-LD, share image), theme, analytics, scripts
+  layouts/BaseLayout.astro   head/SEO (hreflang, JSON-LD, share image), theme, scripts
   lib/          cms.ts (API client), articles.ts, profile.ts, preview.ts, auth.ts (sessions),
                 i18n.ts (languages, interface text), lexical.ts, og.ts (share images),
                 site.ts (types, topics), chart.ts, transitions.ts
   pages/        English routes; hi/ Hindi routes; preview/ drafts; og/ share images;
-                login, signup, account, api/auth/*, api/account/*, 404, rss.xml
+                login, signup, forgot, reset, account, privacy, terms, api/auth/*, api/account/*,
+                404, rss.xml
   scripts/      sketch.ts, reveal.ts, ui.ts, map.ts (MapLibre), preview.ts (reload on save)
   styles/global.css   tokens, effects, forms, blocks, Hindi type
 ```

@@ -20,6 +20,8 @@ const error = errors[Astro.url.searchParams.get('error') ?? ''];
   {error && <p class="form-msg mt-5" role="alert">{error}</p>}
   <form method="post" action="/api/auth/signup/" class="mt-6 grid gap-5">
     <input type="hidden" name="next" value={next} />
+    <!-- Honeypot: hidden from people, filled in by bots. -->
+    <div class="hidden" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
     <label class="field-label">
       Name
       <span class="field" data-sketch="fill" data-sketch-r="8"><input type="text" name="name" autocomplete="name" maxlength="80" required /></span>
@@ -32,6 +34,9 @@ const error = errors[Astro.url.searchParams.get('error') ?? ''];
       Password <span class="font-normal text-mute">(8+ characters)</span>
       <span class="field" data-sketch="fill" data-sketch-r="8"><input type="password" name="password" autocomplete="new-password" minlength="8" required /></span>
     </label>
+    <p class="text-sm text-ink-2">
+      By creating an account you agree to the <a class="underline" href="/terms/">terms</a> and the <a class="underline" href="/privacy/">privacy policy</a>.
+    </p>
     <button type="submit" class="btn btn-primary justify-center" data-sketch="fill">Create account</button>
   </form>
   <p class="mt-6 text-sm text-ink-2">

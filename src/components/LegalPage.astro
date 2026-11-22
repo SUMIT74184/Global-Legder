@@ -1,0 +1,24 @@
+---
+// Shared frame for the privacy and terms pages (English only).
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE } from '../lib/site';
+
+interface Props {
+  title: string;
+  description: string;
+  updated: string;
+}
+
+const { title, description, updated } = Astro.props;
+---
+
+<BaseLayout title={title} description={description} translated={false}>
+  <article class="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+    <p class="font-hand text-lg text-clay-d">{SITE.name}</p>
+    <h1 class="mt-2 font-serif text-4xl font-semibold text-ink">{title}</h1>
+    <p class="mt-2 text-sm text-mute">Last updated {updated}</p>
+    <div class="prose prose-lg prose-ledger mt-8">
+      <slot />
+    </div>
+  </article>
+</BaseLayout>

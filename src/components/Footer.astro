@@ -29,4 +29,9 @@ const tr = t(lang);
       </ul>
     </nav>
   </div>
+  <div class="mx-auto flex max-w-6xl flex-wrap gap-x-5 gap-y-1 px-4 pb-8 text-xs text-mute sm:px-6">
+    <span>© {new Date().getFullYear()} {SITE.author}</span>
+    <a class="hover:text-clay-d" href="/privacy/">{tr.footer.privacy}</a>
+    <a class="hover:text-clay-d" href="/terms/">{tr.footer.terms}</a>
+  </div>
 </footer>

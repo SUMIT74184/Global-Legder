@@ -1,0 +1,52 @@
+---
+import LegalPage from '../components/LegalPage.astro';
+import { SITE } from '../lib/site';
+
+const contact = SITE.contactEmail;
+---
+
+<LegalPage title="Terms of use" description={`The terms for reading ${SITE.name} and using an account.`} updated="31 October 2026">
+  <p>
+    These terms apply to {SITE.name} (“the site”), run by {SITE.author}. By using the site or creating an account, you agree to them.
+  </p>
+
+  <h2>Not financial, legal or investment advice</h2>
+  <p>
+    Everything on the site, including financial reports, market analysis, charts and data, is <strong>general information and research for educational purposes</strong>. It is not financial, investment, tax or legal advice, and it is not a recommendation to buy, sell or hold any security or asset. The author is not a SEBI-registered investment adviser or research analyst. Do your own research, and talk to a qualified adviser before making financial decisions. You alone are responsible for decisions you make.
+  </p>
+
+  <h2>Accuracy</h2>
+  <p>
+    Pieces are researched carefully and their sources are listed, but they may contain errors or go out of date. Corrections are noted in each piece’s updates. If you spot a mistake, please tell us. The site is provided “as is”, without any guarantee that it is complete, accurate or always available.
+  </p>
+
+  <h2>Copyright</h2>
+  <p>
+    The articles, charts, maps, images and design are © {SITE.author} unless a piece says otherwise. You may quote short passages and share links, with credit and a link back to the piece. Reposting whole pieces, or using them to train or feed AI systems, needs written permission. Data and images from other sources belong to their owners and are credited where they appear.
+  </p>
+
+  <h2>Your account</h2>
+  <ul>
+    <li>You must be 18 or older to create an account.</li>
+    <li>Give a real email address, keep your password private, and tell us if you think someone else is using your account.</li>
+    <li>Don’t try to break, overload or get around the site’s security, access other people’s accounts, or create accounts automatically.</li>
+  </ul>
+  <p>We may suspend or delete accounts that break these terms. You can delete your account at any time from the <a href="/account/">account page</a>.</p>
+
+  <h2>Links to other sites</h2>
+  <p>Pieces link to sources and other sites. We aren’t responsible for their content or how they handle your data.</p>
+
+  <h2>Liability</h2>
+  <p>
+    As far as the law allows, {SITE.author} is not liable for any loss or damage that comes from using the site or relying on its content.
+  </p>
+
+  <h2>Law</h2>
+  <p>These terms are governed by the laws of India. Any dispute goes to the courts of India.</p>
+
+  <h2>Changes and contact</h2>
+  <p>
+    These terms may change; the date at the top shows the latest version.
+    {contact ? <>Questions: <a href={`mailto:${contact}`}>{contact}</a>.</> : <>Questions: see the <a href="/profile/">researcher profile</a>.</>}
+  </p>
+</LegalPage>

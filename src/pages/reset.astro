@@ -1,0 +1,33 @@
+---
+import AuthShell from '../components/AuthShell.astro';
+
+export const prerender = false;
+
+const token = Astro.url.searchParams.get('token') ?? '';
+const errors: Record<string, string> = {
+  short: 'Use at least 8 characters for the password.',
+  mismatch: 'The two passwords don’t match.',
+  expired: 'This reset link has expired or was already used. Ask for a new one.',
+};
+const error = errors[Astro.url.searchParams.get('error') ?? ''];
+---
+
+<AuthShell title="Choose a new password" kicker="Almost there">
+  {error && <p class="form-msg mt-5" role="alert">{error}</p>}
+  {token ? (
+    <form method="post" action="/api/auth/reset/" class="mt-6 grid gap-5">
+      <input type="hidden" name="token" value={token} />
+      <label class="field-label">
+        New password <span class="font-normal text-mute">(8+ characters)</span>
+        <span class="field" data-sketch="fill" data-sketch-r="8"><input type="password" name="password" autocomplete="new-password" minlength="8" required /></span>
+      </label>
+      <label class="field-label">
+        Type it again
+        <span class="field" data-sketch="fill" data-sketch-r="8"><input type="password" name="confirm" autocomplete="new-password" minlength="8" required /></span>
+      </label>
+      <button type="submit" class="btn btn-primary justify-center" data-sketch="fill">Save and sign in</button>
+    </form>
+  ) : (
+    <p class="mt-5 text-ink-2">This page needs the link from the reset email. <a class="font-semibold text-clay-d underline" href="/forgot/">Ask for a new link</a>.</p>
+  )}
+</AuthShell>

@@ -16,5 +16,10 @@ site's address (`localhost:4321/admin`), which forwards them here. See the main 
 | `src/access.ts` | Who can do what |
 | `src/taxonomy.ts` | Types and topics (keep in sync with `../src/lib/site.ts`) |
 | `src/seed.ts` | Demo piece and profile (`pnpm seed`) |
+| `src/migrations/` | Database migrations, applied on Vercel by `pnpm run build:vercel` |
+| `src/rebuild.ts` | Calls `DEPLOY_HOOK_URL` so the site rebuilds after publishing |
+| `vercel.json` | Vercel build command (migrate, then build) |
 
-After changing collections or fields: `pnpm generate:types` and `pnpm generate:importmap`.
+After changing collections or fields: `pnpm generate:types`, `pnpm generate:importmap`, and
+`pnpm payload migrate:create <name>` (commit the new migration; production only changes through
+migrations).

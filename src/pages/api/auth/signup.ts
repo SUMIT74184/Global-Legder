@@ -12,6 +12,9 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   const next = safeNext(form.get('next'));
   const back = (error: string) => redirect(`/signup/?error=${error}&next=${encodeURIComponent(next)}`, 303);
 
+  // A bot filled the hidden honeypot field: answer as if it worked, create nothing.
+  if (String(form.get('website') ?? '')) return redirect('/', 303);
+
   if (!name || !email) return back('missing');
   if (password.length < 8) return back('short');
 

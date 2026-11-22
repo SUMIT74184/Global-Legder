@@ -1,14 +1,25 @@
 import type { GlobalConfig } from 'payload'
 
 import { isAdmin } from '../access'
+import { rebuildSite } from '../rebuild'
 
 // The researcher profile shown at /profile/ on the site. Text fields have English and Hindi versions.
 export const Profile: GlobalConfig = {
   slug: 'profile',
   label: 'Researcher profile',
+  admin: { hidden: ({ user }) => (user as { role?: string } | null)?.role === 'author' },
   access: {
     read: () => true,
     update: isAdmin,
+  },
+  // /profile/ is a pre-built page, so saving the profile rebuilds the site.
+  hooks: {
+    afterChange: [
+      async ({ doc, req }) => {
+        await rebuildSite(req)
+        return doc
+      },
+    ],
   },
   fields: [
     {

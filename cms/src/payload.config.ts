@@ -1,5 +1,7 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
+import { resendAdapter } from '@payloadcms/email-resend'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { s3Storage } from '@payloadcms/storage-s3'
 import path from 'path'
 import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
@@ -53,6 +55,43 @@ export default buildConfig({
       connectionString: process.env.DATABASE_URL || '',
     },
   }),
+  // Emails (password reset) go through Resend when RESEND_API_KEY is set; without it Payload
+  // prints them to the console, which is enough in dev.
+  email: process.env.RESEND_API_KEY
+    ? resendAdapter({
+        apiKey: process.env.RESEND_API_KEY,
+        defaultFromAddress: process.env.EMAIL_FROM || 'onboarding@resend.dev',
+        defaultFromName: 'The Global Ledger',
+      })
+    : undefined,
   sharp,
-  plugins: [],
+  plugins: [
+    // Uploads go to Cloudflare R2 when R2_BUCKET is set (production: Vercel's disk is wiped on
+    // every deploy). Files are public and load straight from R2_PUBLIC_URL, not through the CMS.
+    // Without it they stay in media/ on disk.
+    s3Storage({
+      enabled: Boolean(process.env.R2_BUCKET),
+      // Same database columns with or without R2, so one set of migrations fits dev and production.
+      alwaysInsertFields: true,
+      // The browser uploads straight to R2, past Vercel's 4.5 MB request limit. Needs a CORS rule
+      // on the bucket (see the README).
+      clientUploads: true,
+      collections: {
+        media: {
+          disablePayloadAccessControl: true,
+          generateFileURL: ({ filename, prefix }) =>
+            `${(process.env.R2_PUBLIC_URL || '').replace(/\/$/, '')}/${prefix ? `${prefix}/` : ''}${filename}`,
+        },
+      },
+      bucket: process.env.R2_BUCKET || '',
+      config: {
+        endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+        region: 'auto',
+        credentials: {
+          accessKeyId: process.env.R2_ACCESS_KEY_ID || '',
+          secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || '',
+        },
+      },
+    }),
+  ],
 })

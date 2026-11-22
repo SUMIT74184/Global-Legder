@@ -1,0 +1,71 @@
+---
+import LegalPage from '../components/LegalPage.astro';
+import { SITE } from '../lib/site';
+
+const contact = SITE.contactEmail;
+---
+
+<LegalPage title="Privacy policy" description={`What ${SITE.name} stores about you, why, and how to delete it.`} updated="4 November 2026">
+  <p>
+    {SITE.name} is run by {SITE.author}. This page explains what personal data the site collects, why, who else handles it, and what you can do about it. It is written with India’s Digital Personal Data Protection Act, 2023 in mind, and the same rights apply to readers anywhere.
+  </p>
+
+  <h2>Reading without an account</h2>
+  <p>
+    You can read everything without signing up. The site sets <strong>no tracking or advertising cookies</strong>. There is no visitor analytics either.
+  </p>
+
+  <h2>If you create an account</h2>
+  <p>We store:</p>
+  <ul>
+    <li><strong>Your name and email address</strong>, to sign you in and to contact you about your account (for example, a password reset).</li>
+    <li><strong>Your password</strong>, only as a one-way hash. Nobody, including us, can read it.</li>
+    <li><strong>Pieces you save</strong> and <strong>newsletter topics you pick</strong>, so the site can show them back to you.</li>
+    <li><strong>The dates</strong> your account was created and last changed, and failed sign-in attempts (used to lock an account for 10 minutes after repeated wrong passwords).</li>
+  </ul>
+  <p>We use this only to run your account. We don’t sell it, rent it, or use it for advertising.</p>
+
+  <h2>Cookies</h2>
+  <p>Signing in sets two cookies, both needed for the account to work:</p>
+  <ul>
+    <li><code>gl_token</code>: keeps you signed in. Your browser’s scripts can’t read it.</li>
+    <li><code>gl_session</code>: a simple yes/no flag so pages can show “Account” instead of “Sign in”.</li>
+  </ul>
+  <p>Both are removed when you sign out, and expire after 30 days.</p>
+
+  <h2>Services that handle data for us</h2>
+  <ul>
+    <li><strong>Vercel</strong>: hosts the site and handles every request (including your IP address, as any web server does).</li>
+    <li><strong>Neon</strong>: the database that stores accounts.</li>
+    <li><strong>Cloudflare</strong>: stores and delivers images and chart files.</li>
+    <li><strong>Resend</strong>: sends account emails such as password resets.</li>
+  </ul>
+  <p>
+    Some of these services store data outside India. Pages with maps load map tiles from <a href="https://openfreemap.org">OpenFreeMap</a>, and videos come from YouTube’s privacy-enhanced domain (<code>youtube-nocookie.com</code>) only after you press play. Those services see your IP address when they send the content.
+  </p>
+
+  <h2>How long we keep it</h2>
+  <p>
+    Account data is kept while your account exists. When you delete your account it is removed from the live database straight away, and from backups within 30 days.
+  </p>
+
+  <h2>Your rights</h2>
+  <ul>
+    <li><strong>See and correct</strong> your data: your <a href="/account/">account page</a> shows everything we store, and lets you change your name, password and newsletter topics.</li>
+    <li><strong>Delete</strong> your account and its data at any time from the <a href="/account/">account page</a>.</li>
+    <li><strong>Ask a question or make a complaint</strong> about how your data is handled (see below). If you aren’t satisfied with the answer, you can complain to the Data Protection Board of India.</li>
+  </ul>
+
+  <h2>Children</h2>
+  <p>Accounts are for people aged 18 and over. If you believe a child has made an account, contact us and we will delete it.</p>
+
+  <h2>Contact and grievances</h2>
+  {contact ? (
+    <p>Write to <a href={`mailto:${contact}`}>{contact}</a>. We aim to reply within 7 days.</p>
+  ) : (
+    <p>Use the contact details on the <a href="/profile/">researcher profile</a>. We aim to reply within 7 days.</p>
+  )}
+
+  <h2>Changes</h2>
+  <p>If this policy changes, the date at the top changes too. Significant changes will be announced on the site.</p>
+</LegalPage>

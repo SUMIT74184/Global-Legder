@@ -85,61 +85,76 @@ const jsonld = {
     )
   }
 
-  <article class="mx-auto max-w-6xl px-4 pt-10 sm:px-6 sm:pt-14" lang={article.lang} data-pagefind-body={preview || untranslated ? undefined : ''}>
-    {
-      (untranslated || hasOther) && (
-        <p class="mb-6 flex max-w-[70ch] flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2" lang={lang} data-pagefind-ignore>
-          {untranslated && <span>{tr.piece.notTranslated}</span>}
-          {hasOther && !preview && (
-            <a href={switchPath(self, other)} hreflang={other} lang={other} class="font-semibold text-clay-d hover:underline" data-astro-reload>
-              {tr.piece.readOther} →
-            </a>
-          )}
-        </p>
-      )
-    }
-    <header class="max-w-[70ch]">
-      <div class="flex flex-wrap items-center gap-3" lang={lang} data-pagefind-ignore>
-        <Stamp kind={d.type} tilt={-3} />
-        <a href={tp.href} class="chip hover:opacity-80" style={`--chip:${tp.color}`}>{tp.label}</a>
-        {d.tags.map((tag) => <span class="text-xs text-mute">#{tag}</span>)}
-      </div>
-      <h1 class="mt-5 font-serif text-4xl font-semibold leading-[1.1] tracking-tight text-ink sm:text-5xl">{d.title}</h1>
-      <p class="mt-4 font-serif text-xl leading-relaxed text-ink-2">{d.description}</p>
-      <div class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm text-mute" lang={lang} data-pagefind-ignore>
-        <a href={localPath(lang, '/profile/')} class="font-medium text-ink hover:text-clay-d">{author}</a>
-        <span><time datetime={d.pubDate.toISOString()}>{formatDate(d.pubDate, lang)}</time></span>
-        {d.updated && <span class="text-ink">{tr.piece.updated} <time datetime={d.updated.toISOString()}>{formatDate(d.updated, lang)}</time></span>}
-        <span>{tr.piece.minRead(article.minutesRead)}</span>
-        {!preview && <SaveButton docId={article.docId} next={self} />}
-      </div>
-    </header>
-
-    {
-      d.hero && (
-        <div class="mt-10 p-2" data-sketch="fill" data-sketch-r="14" data-reveal>
-          <div class="kb aspect-[21/9]">
-            <img src={d.hero} alt={d.heroAlt} />
-          </div>
+  <!-- Text runs in one centred column (.article-col); images, charts, maps, galleries and videos break
+       out to the full window width (.bleed, see RichNode). On wide screens the table of contents
+       sits in the left margin and "More on this topic" / "Browse" in the right; both fade out while a
+       full-width block passes them. -->
+  <article class="article pt-10 sm:pt-14" lang={article.lang} data-pagefind-body={preview || untranslated ? undefined : ''}>
+    <div class="article-col">
+      {
+        (untranslated || hasOther) && (
+          <p class="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2" lang={lang} data-pagefind-ignore>
+            {untranslated && <span>{tr.piece.notTranslated}</span>}
+            {hasOther && !preview && (
+              <a href={switchPath(self, other)} hreflang={other} lang={other} class="font-semibold text-clay-d hover:underline" data-astro-reload>
+                {tr.piece.readOther} →
+              </a>
+            )}
+          </p>
+        )
+      }
+      <header>
+        <div class="flex flex-wrap items-center gap-3" lang={lang} data-pagefind-ignore>
+          <Stamp kind={d.type} tilt={-3} />
+          <a href={tp.href} class="chip hover:opacity-80" style={`--chip:${tp.color}`}>{tp.label}</a>
+          {d.tags.map((tag) => <span class="text-xs text-mute">#{tag}</span>)}
         </div>
-      )
-    }
+        <h1 class="mt-5 font-serif text-4xl font-semibold leading-[1.1] tracking-tight text-ink sm:text-5xl">{d.title}</h1>
+        <p class="mt-4 font-serif text-xl leading-relaxed text-ink-2">{d.description}</p>
+        <div class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm text-mute" lang={lang} data-pagefind-ignore>
+          <a href={localPath(lang, '/profile/')} class="font-medium text-ink hover:text-clay-d">{author}</a>
+          <span><time datetime={d.pubDate.toISOString()}>{formatDate(d.pubDate, lang)}</time></span>
+          {d.updated && <span class="text-ink">{tr.piece.updated} <time datetime={d.updated.toISOString()}>{formatDate(d.updated, lang)}</time></span>}
+          <span>{tr.piece.minRead(article.minutesRead)}</span>
+          {!preview && <SaveButton docId={article.docId} next={self} />}
+        </div>
+      </header>
 
-    <div class="mt-12 grid gap-10 lg:grid-cols-[minmax(0,70ch)_1fr] lg:gap-16">
-      <div>
-        <div class="prose prose-lg prose-ledger">
+      {
+        d.hero && (
+          <div class="bleed bleed-hero bleed-img">
+            <div class="p-2" data-sketch="fill" data-sketch-r="14" data-reveal>
+              <div class="kb aspect-[21/9] max-h-[75vh]">
+                <img src={d.hero} alt={d.heroAlt} />
+              </div>
+            </div>
+          </div>
+        )
+      }
+
+      <div class="relative mt-12">
+        {
+          hasToc && (
+            <aside class="toc-rail" lang={lang} data-pagefind-ignore>
+              <div class="toc-rail-inner" data-rail>
+                <Toc headings={article.headings} hasNotes={article.footnotes.length > 0} hasReferences={d.references.length > 0} hasUpdates={d.updates.length > 0} />
+              </div>
+            </aside>
+          )
+        }
+        <div class="prose prose-lg prose-ledger article-prose">
           <RichText body={article.body} />
         </div>
         <Footnotes notes={article.footnotes} />
         <SourceList references={d.references} />
         <Updates updates={d.updates} />
-      </div>
-      <aside class="order-first lg:order-none" lang={lang} data-pagefind-ignore>
-        <div class="space-y-10 lg:sticky lg:top-24">
-          {hasToc && <Toc headings={article.headings} hasNotes={article.footnotes.length > 0} hasReferences={d.references.length > 0} hasUpdates={d.updates.length > 0} />}
+
+        <!-- Right margin on wide screens (mirrors the table of contents); below the article otherwise. -->
+        <aside class="side-rail" lang={lang} data-pagefind-ignore>
+        <div class="side-rail-inner mt-16 grid gap-10 border-t border-rule pt-10 sm:grid-cols-2" data-rail>
           {
             sameTopic.length > 0 && (
-              <nav class="side-list hidden lg:block" aria-label={tr.piece.moreOn(tp.label)}>
+              <nav class="side-list" aria-label={tr.piece.moreOn(tp.label)}>
                 <p class="mb-3 font-hand text-lg text-ink">{tr.piece.moreOn(tp.label)}</p>
                 <ul class="space-y-3">
                   {sameTopic.map((a) => (
@@ -154,7 +169,7 @@ const jsonld = {
               </nav>
             )
           }
-          <nav class="hidden lg:block" aria-label={tr.piece.browse}>
+          <nav aria-label={tr.piece.browse}>
             <p class="mb-3 font-hand text-lg text-ink">{tr.piece.browse}</p>
             <ul class="space-y-1.5 text-sm">
               <li><a class="nav-link !px-0" href={ty.href}>{tr.piece.allOf(ty.plural)} →</a></li>
@@ -163,7 +178,8 @@ const jsonld = {
             </ul>
           </nav>
         </div>
-      </aside>
+        </aside>
+      </div>
     </div>
   </article>
 

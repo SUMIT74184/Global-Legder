@@ -78,10 +78,12 @@ const pathOf = (text: unknown) =>
       case 'upload': {
         const url = mediaUrl(n.value);
         return url && n.value?.mimeType?.startsWith('image/') ? (
-          <figure>
-            <img src={url} alt={n.value.alt ?? ''} loading="lazy" decoding="async" class="rounded-lg" />
-            {n.value.alt && <figcaption>{n.value.alt}</figcaption>}
-          </figure>
+          <div class="bleed bleed-img">
+            <figure class="wide-img">
+              <img src={url} alt={n.value.alt ?? ''} loading="lazy" decoding="async" class="rounded-lg" />
+              {n.value.alt && <figcaption>{n.value.alt}</figcaption>}
+            </figure>
+          </div>
         ) : null;
       }
       case 'block': {
@@ -89,19 +91,23 @@ const pathOf = (text: unknown) =>
         if (f.blockType === 'chart') {
           const csv = mediaUrl(f.csv);
           return csv ? (
-            <LineChart csv={csv} x={f.x ?? ''} y={f.y ?? ''} title={f.title ?? ''} unit={f.unit ?? undefined} source={f.source ?? ''} sourceUrl={safeHref(f.sourceUrl)} notebook={safeHref(f.notebook)} note={f.note ?? undefined} />
+            <div class="bleed bleed-chart"><LineChart csv={csv} x={f.x ?? ''} y={f.y ?? ''} title={f.title ?? ''} unit={f.unit ?? undefined} source={f.source ?? ''} sourceUrl={safeHref(f.sourceUrl)} notebook={safeHref(f.notebook)} note={f.note ?? undefined} /></div>
           ) : null;
         }
         if (f.blockType === 'barChart') {
           const csv = mediaUrl(f.csv);
           return csv ? (
-            <BarChart csv={csv} x={f.x ?? ''} y={f.y ?? ''} title={f.title ?? ''} unit={f.unit ?? undefined} sort={f.sort ?? 'desc'} highlight={f.highlight ?? undefined} source={f.source ?? ''} sourceUrl={safeHref(f.sourceUrl)} note={f.note ?? undefined} />
+            <div class="bleed bleed-chart"><BarChart csv={csv} x={f.x ?? ''} y={f.y ?? ''} title={f.title ?? ''} unit={f.unit ?? undefined} sort={f.sort ?? 'desc'} highlight={f.highlight ?? undefined} source={f.source ?? ''} sourceUrl={safeHref(f.sourceUrl)} note={f.note ?? undefined} /></div>
           ) : null;
         }
         if (f.blockType === 'map') {
           const places = (f.places ?? []).map((p: any) => ({ name: p.name, lat: Number(p.lat), lng: Number(p.lng), kind: p.kind ?? 'point', note: p.note ?? undefined }));
           const routes: MapRoute[] = (f.routes ?? []).map((r: any) => ({ label: r.label ?? undefined, colour: r.colour ?? 'clay', dashed: !!r.dashed, path: pathOf(r.path) }));
-          return <MapBlock title={f.title} places={places} routes={routes} source={f.source ?? undefined} caption={f.caption ?? undefined} height={f.height ?? 'md'} />;
+          return (
+            <div class="bleed bleed-map">
+              <MapBlock title={f.title} places={places} routes={routes} source={f.source ?? undefined} caption={f.caption ?? undefined} height={f.height ?? 'md'} />
+            </div>
+          );
         }
         if (f.blockType === 'timeline') {
           return <Timeline title={f.title ?? undefined} events={(f.events ?? []).map((e: any) => ({ date: e.date ?? '', title: e.title ?? '', text: e.text ?? undefined }))} />;
@@ -115,7 +121,7 @@ const pathOf = (text: unknown) =>
               credit: i.credit ?? undefined,
             }))
             .filter((i: { url?: string }) => i.url);
-          return images.length ? <Gallery images={images} caption={f.caption ?? undefined} /> : null;
+          return images.length ? <div class="bleed bleed-img"><Gallery images={images} caption={f.caption ?? undefined} /></div> : null;
         }
         if (f.blockType === 'note') {
           return (
@@ -125,7 +131,7 @@ const pathOf = (text: unknown) =>
           );
         }
         if (f.blockType === 'youtube' && /^[\w-]{6,20}$/.test(f.videoId ?? '')) {
-          return <YouTube id={f.videoId} title={f.title ?? 'Video'} />;
+          return <div class="bleed bleed-video"><YouTube id={f.videoId} title={f.title ?? 'Video'} /></div>;
         }
         return null;
       }

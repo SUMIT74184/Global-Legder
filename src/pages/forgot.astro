@@ -1,0 +1,35 @@
+---
+import AuthShell from '../components/AuthShell.astro';
+
+export const prerender = false;
+
+const state = Astro.url.searchParams.get('state');
+const errors: Record<string, string> = {
+  missing: 'Enter the email you signed up with.',
+  error: 'Couldn’t send the email just now. Try again in a few minutes.',
+};
+const error = errors[state ?? ''];
+---
+
+<AuthShell title="Forgot your password?" kicker="It happens">
+  {state === 'sent' ? (
+    <p class="form-msg form-msg-ok mt-5" role="status">
+      If that email has an account, a reset link is on its way. It works for one hour. Check your spam folder if it doesn’t arrive.
+    </p>
+  ) : (
+    <>
+      {error && <p class="form-msg mt-5" role="alert">{error}</p>}
+      <p class="mt-4 text-ink-2">Enter your email and we’ll send you a link to choose a new password.</p>
+      <form method="post" action="/api/auth/forgot/" class="mt-6 grid gap-5">
+        <label class="field-label">
+          Email
+          <span class="field" data-sketch="fill" data-sketch-r="8"><input type="email" name="email" autocomplete="email" required /></span>
+        </label>
+        <button type="submit" class="btn btn-primary justify-center" data-sketch="fill">Send reset link</button>
+      </form>
+    </>
+  )}
+  <p class="mt-6 text-sm text-ink-2">
+    Remembered it? <a class="font-semibold text-clay-d underline" href="/login/">Sign in</a>
+  </p>
+</AuthShell>

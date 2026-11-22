@@ -1,13 +1,13 @@
 import type { CollectionConfig } from 'payload'
 
-import { isAdmin, isStaff } from '../access'
+import { canUseAdmin, isAdmin, isStaff } from '../access'
 
 // Images for heroes and article bodies, and CSV files behind charts.
 export const Media: CollectionConfig = {
   slug: 'media',
   access: {
     read: () => true,
-    create: isStaff,
+    create: canUseAdmin, // authors upload images for their pieces
     update: isStaff,
     delete: isAdmin,
   },

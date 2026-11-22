@@ -124,6 +124,8 @@ export interface UserAuthOperations {
   };
 }
 /**
+ * Authors: write your piece, then press Publish to send it for review. It goes live once an editor approves it (usually within 24 hours).
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "articles".
  */
@@ -183,6 +185,27 @@ export interface Article {
    * Show under "Selected work" on the profile.
    */
   featured?: boolean | null;
+  /**
+   * Set for pieces by outside authors. Empty: the piece is by the site owner.
+   */
+  author?: (number | null) | User;
+  /**
+   * Name shown on the piece. Empty: the profile name.
+   */
+  byline?: string | null;
+  review?: {
+    /**
+     * Editors: press Publish to approve. To send it back or reject it, set this and write a note.
+     */
+    state?: ('draft' | 'checking' | 'changes' | 'review' | 'approved' | 'rejected') | null;
+    note?: string | null;
+    submittedAt?: string | null;
+    decidedAt?: string | null;
+    aiVerdict?: ('pass' | 'changes' | 'escalate' | 'unavailable') | null;
+    aiSummary?: string | null;
+    aiIssues?: string | null;
+    aiCheckedAt?: string | null;
+  };
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -197,6 +220,8 @@ export interface Media {
    * For images: what the image shows. For CSV files: what the data is.
    */
   alt?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -226,7 +251,24 @@ export interface Media {
 export interface User {
   id: number;
   name: string;
-  role: 'admin' | 'editor' | 'reader';
+  role: 'admin' | 'editor' | 'author' | 'reader';
+  /**
+   * Trusted authors’ pieces publish as soon as the AI check passes them, without waiting for an editor.
+   */
+  trusted?: boolean | null;
+  authorApplication?: {
+    status?: ('pending' | 'approved' | 'rejected') | null;
+    /**
+     * Included in the approval or rejection email.
+     */
+    reviewNote?: string | null;
+    topics?: ('geopolitics' | 'finance' | 'war-military' | 'sports' | 'tech')[] | null;
+    bio?: string | null;
+    samples?: string | null;
+    pitch?: string | null;
+    appliedAt?: string | null;
+    decidedAt?: string | null;
+  };
   saved?: (number | Article)[] | null;
   newsletterTopics?: ('geopolitics' | 'finance' | 'war-military' | 'sports' | 'tech')[] | null;
   updatedAt: string;
@@ -360,6 +402,20 @@ export interface ArticlesSelect<T extends boolean = true> {
   pubDate?: T;
   updated?: T;
   featured?: T;
+  author?: T;
+  byline?: T;
+  review?:
+    | T
+    | {
+        state?: T;
+        note?: T;
+        submittedAt?: T;
+        decidedAt?: T;
+        aiVerdict?: T;
+        aiSummary?: T;
+        aiIssues?: T;
+        aiCheckedAt?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -370,6 +426,8 @@ export interface ArticlesSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -403,6 +461,19 @@ export interface MediaSelect<T extends boolean = true> {
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
   role?: T;
+  trusted?: T;
+  authorApplication?:
+    | T
+    | {
+        status?: T;
+        reviewNote?: T;
+        topics?: T;
+        bio?: T;
+        samples?: T;
+        pitch?: T;
+        appliedAt?: T;
+        decidedAt?: T;
+      };
   saved?: T;
   newsletterTopics?: T;
   updatedAt?: T;

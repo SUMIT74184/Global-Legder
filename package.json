@@ -5,18 +5,18 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && pagefind --site dist/client",
+    "build": "astro build && node scripts/postbuild.mjs",
     "preview": "astro preview",
     "start": "node dist/server/entry.mjs",
     "db": "docker compose up -d",
     "cms": "pnpm --dir cms dev",
-    "seed": "pnpm --dir cms seed",
-    "analytics": "docker compose up -d umami"
+    "seed": "pnpm --dir cms seed"
   },
   "dependencies": {
     "@astrojs/node": "^9.5.5",
     "@astrojs/rss": "^4.0.19",
     "@astrojs/sitemap": "^3.7.4",
+    "@astrojs/vercel": "8.2.11",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/noto-sans-devanagari": "5.3.0",
     "@fontsource-variable/noto-serif-devanagari": "5.3.0",

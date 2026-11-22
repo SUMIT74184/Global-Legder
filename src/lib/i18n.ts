@@ -87,7 +87,7 @@ const en = {
     background: 'Background',
     selected: 'Selected work',
   },
-  footer: { topics: 'Topics', read: 'Read', profile: 'Researcher profile', rss: 'RSS feed', data: 'Data and notebooks' },
+  footer: { topics: 'Topics', read: 'Read', profile: 'Researcher profile', rss: 'RSS feed', data: 'Data and notebooks', privacy: 'Privacy', terms: 'Terms' },
   search: {
     title: 'Search',
     kicker: 'Find',
@@ -171,7 +171,7 @@ const hi: Dict = {
     background: 'पृष्ठभूमि',
     selected: 'चुनिंदा काम',
   },
-  footer: { topics: 'विषय', read: 'पढ़ें', profile: 'शोधकर्ता प्रोफ़ाइल', rss: 'RSS फ़ीड', data: 'डेटा और नोटबुक' },
+  footer: { topics: 'विषय', read: 'पढ़ें', profile: 'शोधकर्ता प्रोफ़ाइल', rss: 'RSS फ़ीड', data: 'डेटा और नोटबुक', privacy: 'गोपनीयता', terms: 'उपयोग की शर्तें' },
   search: {
     title: 'खोजें',
     kicker: 'खोज',

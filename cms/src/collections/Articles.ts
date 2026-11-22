@@ -1,7 +1,12 @@
-import type { CollectionAfterChangeHook, CollectionConfig } from 'payload'
+import type {
+  CollectionAfterChangeHook,
+  CollectionAfterDeleteHook,
+  CollectionBeforeChangeHook,
+  CollectionConfig,
+} from 'payload'
 import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 
-import { isAdmin, isStaff, publishedOrStaff } from '../access'
+import { adminOrOwnDraft, canUseAdmin, isStaff, isStaffField, readPieces, staffOrOwnPiece } from '../access'
 import {
   BarChartBlock,
   ChartBlock,
@@ -12,6 +17,9 @@ import {
   TimelineBlock,
   YouTubeBlock,
 } from '../blocks'
+import { emailHTML, sendEmail, siteURL, userEmail } from '../notify'
+import { rebuildSite } from '../rebuild'
+import { INTERNAL, REVIEW_STATES, checkSubmission, runAfterResponse, type ReviewState } from '../review'
 import { TOPIC_OPTIONS, TYPE_OPTIONS, slugify } from '../taxonomy'
 
 // Research articles, case studies and financial reports. Field names match what the Astro site
@@ -25,13 +33,87 @@ const previewUrl = (id: unknown, locale: unknown) => {
   return `${site}${code === 'hi' ? '/hi' : ''}/preview/articles/${id}/`
 }
 
-// Rebuild the static site when something is published (set DEPLOY_HOOK_URL to a Cloudflare
-// Pages or Vercel deploy hook). Failures are logged, never block the save.
-const triggerRebuild: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) => {
-  const url = process.env.DEPLOY_HOOK_URL
-  const touchesLive = doc._status === 'published' || previousDoc?._status === 'published'
-  if (url && touchesLive) {
-    fetch(url, { method: 'POST' }).catch((err) => req.payload.logger.error(`Deploy hook failed: ${err}`))
+// Rebuild the static site when a published piece changes or is unpublished or deleted. Draft
+// autosaves don't trigger it.
+const triggerRebuild: CollectionAfterChangeHook = async ({ doc, previousDoc, req, context }) => {
+  if (context.skipRebuild) return doc
+  if (doc._status === 'published' || previousDoc?._status === 'published') await rebuildSite(req)
+  return doc
+}
+const rebuildAfterDelete: CollectionAfterDeleteHook = async ({ doc, req }) => {
+  if (doc._status === 'published') await rebuildSite(req)
+  return doc
+}
+
+// Pieces by outside authors are reviewed before they go live (the flow is drawn in src/review.ts).
+type U = { id: number; role?: string; name?: string } | null | undefined
+const OPEN: ReviewState[] = ['draft', 'checking', 'changes', 'review', 'rejected']
+
+const reviewBeforeChange: CollectionBeforeChangeHook = ({ data, operation, req, originalDoc, context }) => {
+  const user = req.user as U
+  if (!user || context.reviewInternal) return data
+  if (user.role === 'author') {
+    // The piece is theirs; the byline is their name (staff can edit both, authors can't).
+    if (operation === 'create') {
+      data.author = user.id
+      data.byline = user.name
+    }
+    // An author's Publish sends the piece for review instead: it is saved as a draft, and the
+    // published version (if any) stays live until an editor approves the new one.
+    if (data._status === 'published') {
+      data._status = 'draft'
+      context.submitted = true
+    }
+  } else if (isStaff({ req }) && data._status === 'published') {
+    // An editor publishing an author's piece approves it.
+    const review = data.review ?? originalDoc?.review
+    if (review?.state && OPEN.includes(review.state)) data.review = { ...review, state: 'approved', decidedAt: new Date().toISOString() }
+  }
+  return data
+}
+
+const reviewAfterChange: CollectionAfterChangeHook = async ({ doc, previousDoc, req, context }) => {
+  if (context.reviewInternal) return doc
+  const user = req.user as U
+  const setReview = (review: Record<string, unknown>) =>
+    req.payload.update({
+      collection: 'articles',
+      id: doc.id,
+      draft: true,
+      overrideAccess: true,
+      req,
+      context: { ...INTERNAL, skipRebuild: true },
+      data: { review: { ...doc.review, ...review } },
+    })
+
+  if (user?.role === 'author') {
+    if (context.submitted) {
+      await setReview({ state: 'checking', submittedAt: new Date().toISOString(), aiVerdict: null, aiSummary: null, aiIssues: null, note: null })
+      await runAfterResponse(() => checkSubmission(req.payload, doc.id))
+    } else if (doc.review?.state && ['changes', 'review', 'approved', 'rejected'].includes(doc.review.state)) {
+      // Edited after submitting: these changes haven't been checked yet.
+      await setReview({ state: 'draft' })
+    } else if (!doc.review?.state) {
+      await setReview({ state: 'draft' })
+    }
+    return doc
+  }
+
+  // An editor's decision: tell the author.
+  const state = doc.review?.state as ReviewState | undefined
+  if (isStaff({ req }) && doc.author && state !== previousDoc?.review?.state && (state === 'changes' || state === 'rejected' || state === 'approved')) {
+    const author = await userEmail(req.payload, doc.author)
+    if (author) {
+      const title = doc.title || '(untitled)'
+      const lines =
+        state === 'approved'
+          ? [`Hi ${author.name},`, `“${title}” has been approved and is now live on The Global Ledger. Thank you for writing it.`]
+          : state === 'changes'
+            ? [`Hi ${author.name},`, `An editor asked for changes to “${title}”:`, doc.review?.note || '(no note)', 'Edit the piece and press Publish again to resubmit.']
+            : [`Hi ${author.name},`, `An editor decided not to publish “${title}”.`, doc.review?.note || '']
+      const subject = state === 'approved' ? `Published: ${title}` : state === 'changes' ? `Changes needed: ${title}` : `Not published: ${title}`
+      await sendEmail(req.payload, author.email, subject, emailHTML(lines, { href: `${siteURL()}/admin/collections/articles/${doc.id}`, label: 'Open the piece' }))
+    }
   }
   return doc
 }
@@ -41,7 +123,8 @@ export const Articles: CollectionConfig = {
   labels: { singular: 'Piece', plural: 'Pieces' },
   admin: {
     useAsTitle: 'title',
-    defaultColumns: ['title', 'type', 'topic', '_status', 'pubDate'],
+    defaultColumns: ['title', 'type', 'topic', '_status', 'review.state', 'pubDate'],
+    description: 'Authors: write your piece, then press Publish to send it for review. It goes live once an editor approves it (usually within 24 hours).',
     listSearchableFields: ['title', 'description'],
     livePreview: {
       url: ({ data, locale }) => previewUrl(data?.id, locale),
@@ -57,13 +140,15 @@ export const Articles: CollectionConfig = {
     maxPerDoc: 50,
   },
   access: {
-    read: publishedOrStaff,
-    create: isStaff,
-    update: isStaff,
-    delete: isAdmin,
+    read: readPieces,
+    create: canUseAdmin,
+    update: staffOrOwnPiece,
+    delete: adminOrOwnDraft,
   },
   hooks: {
-    afterChange: [triggerRebuild],
+    beforeChange: [reviewBeforeChange],
+    afterChange: [reviewAfterChange, triggerRebuild],
+    afterDelete: [rebuildAfterDelete],
   },
   fields: [
     {
@@ -165,6 +250,59 @@ export const Articles: CollectionConfig = {
       type: 'date',
       admin: { position: 'sidebar', date: { pickerAppearance: 'dayOnly' } },
     },
-    { name: 'featured', type: 'checkbox', admin: { position: 'sidebar', description: 'Show under "Selected work" on the profile.' } },
+    {
+      name: 'featured',
+      type: 'checkbox',
+      access: { create: isStaffField, update: isStaffField },
+      admin: { position: 'sidebar', description: 'Show under "Selected work" on the profile.' },
+    },
+    {
+      name: 'author',
+      label: 'Author account',
+      type: 'relationship',
+      relationTo: 'users',
+      access: { update: isStaffField },
+      admin: { position: 'sidebar', description: 'Set for pieces by outside authors. Empty: the piece is by the site owner.' },
+    },
+    {
+      name: 'byline',
+      type: 'text',
+      maxLength: 80,
+      access: { update: isStaffField },
+      admin: { position: 'sidebar', description: 'Name shown on the piece. Empty: the profile name.' },
+    },
+    {
+      name: 'review',
+      type: 'group',
+      // Only pieces by outside authors go through review. Authors can read it but not change it.
+      admin: { position: 'sidebar', condition: (data) => Boolean(data?.review?.state) },
+      access: { create: isStaffField, update: isStaffField },
+      fields: [
+        {
+          name: 'state',
+          type: 'select',
+          options: REVIEW_STATES,
+          admin: { description: 'Editors: press Publish to approve. To send it back or reject it, set this and write a note.' },
+        },
+        { name: 'note', label: 'Message to the author', type: 'textarea' },
+        { name: 'submittedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+        { name: 'decidedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+        {
+          name: 'aiVerdict',
+          label: 'AI check',
+          type: 'select',
+          options: [
+            { label: 'Passed', value: 'pass' },
+            { label: 'Needs changes', value: 'changes' },
+            { label: 'Flagged: look carefully', value: 'escalate' },
+            { label: 'Not checked', value: 'unavailable' },
+          ],
+          admin: { readOnly: true },
+        },
+        { name: 'aiSummary', label: 'AI summary', type: 'textarea', admin: { readOnly: true } },
+        { name: 'aiIssues', label: 'AI findings', type: 'textarea', admin: { readOnly: true } },
+        { name: 'aiCheckedAt', type: 'date', admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } } },
+      ],
+    },
   ],
 }

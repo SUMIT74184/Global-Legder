@@ -57,6 +57,40 @@ function initToc() {
   });
 }
 
+// Full-width article blocks (.bleed) are sized from 100vw, which includes the scrollbar. Publish the
+// scrollbar's width as --sbw so they span exactly the visible page. And on wide screens, where the
+// side columns (table of contents, related links) sit in the margins, fade them out while a full-width
+// block passes under them.
+let layoutAbort: AbortController | undefined;
+
+function initArticleLayout() {
+  layoutAbort?.abort();
+  layoutAbort = new AbortController();
+  const { signal } = layoutAbort;
+  const root = document.documentElement;
+  const rails = [...document.querySelectorAll<HTMLElement>('[data-rail]')];
+  const wides = rails.length ? [...document.querySelectorAll<HTMLElement>('.bleed')] : [];
+  let frame = 0;
+  const update = () => {
+    frame = 0;
+    root.style.setProperty('--sbw', `${window.innerWidth - root.clientWidth}px`);
+    for (const rail of rails) {
+      const r = rail.getBoundingClientRect();
+      const covered = getComputedStyle(rail).position === 'sticky' && wides.some((w) => {
+        const b = w.getBoundingClientRect();
+        return b.top < r.bottom && b.bottom > r.top;
+      });
+      rail.classList.toggle('is-covered', covered);
+    }
+  };
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(update);
+  };
+  window.addEventListener('resize', schedule, { signal });
+  if (wides.length) window.addEventListener('scroll', schedule, { passive: true, signal });
+  update();
+}
+
 // `gl_session` is a non-secret flag cookie set at login (the real token is HTTP-only).
 const signedIn = () => document.cookie.split('; ').some((c) => c === 'gl_session=1');
 
@@ -91,6 +125,7 @@ export function initUi() {
   initThemeToggle();
   initYouTube();
   initToc();
+  initArticleLayout();
   initAuthLink();
   initSaveButtons();
 }

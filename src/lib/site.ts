@@ -6,6 +6,9 @@ export const SITE = {
   author: 'The Global Ledger', // TODO: your name
   youtube: '', // TODO: channel URL
   github: '', // TODO: notebooks repository URL
+  // Shown on the privacy and terms pages for data requests and grievances (required by India's
+  // DPDP Act). Until it is set, those pages point readers to the profile page instead.
+  contactEmail: '', // TODO: e.g. privacy@your-domain
 };
 
 // Topics: what a piece is about. Add a key here and it gets a page, a filter chip and a home card.

@@ -499,3 +499,72 @@ html:not(.js) [data-sketch="fill"] { background: var(--card); }
 .form-msg { padding: .6rem .9rem; border-radius: 8px; font-size: .9rem; background: var(--clay-l); color: var(--ink); }
 .form-msg-ok { background: color-mix(in srgb, var(--good) 22%, transparent); }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ── Article layout (views/Article.astro) ─────────────────────────────── */
+/* One centred reading column; .bleed blocks inside it break out to the full window width.
+   --sbw is the vertical scrollbar's width (set by scripts/ui.ts) so full width means the visible
+   page, not the page plus the scrollbar. */
+.article { overflow-x: clip; }
+.article-col {
+  --measure: 50rem; /* ≈ 85 characters of body text */
+  --gutter: 1rem;
+  width: 100%;
+  max-width: calc(var(--measure) + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+@media (min-width: 40rem) { .article-col { --gutter: 1.5rem; } }
+.article-prose { max-width: none; }
+
+.bleed {
+  --full: calc(100vw - var(--sbw, 0px));
+  width: var(--full);
+  max-width: none;
+  margin-inline: calc(50% - var(--full) / 2);
+  margin-block: 2.75rem;
+  padding-inline: clamp(.75rem, 3vw, 2.5rem);
+}
+.bleed > * { margin-block: 0; }
+.bleed-hero { margin-block: 2.5rem 0; }
+/* Photos (hero, images, galleries): wider than the text but not edge to edge, which felt too big. */
+.bleed-img > * { max-width: 64rem; margin-inline: auto; }
+
+/* Charts and maps: wider than the photos, not edge to edge. */
+.bleed-chart > *, .bleed-map > * { max-width: 72rem; margin-inline: auto; }
+/* Sticky notes: a little narrower than the text, centred. */
+.article-prose .note { max-width: 40rem; margin-inline: auto; }
+.chart-svg-wide { display: none; }
+@media (min-width: 64rem) {
+  .bleed .chart-svg-wide { display: block; }
+  .bleed .chart-svg-narrow { display: none; }
+  .bleed .map-sm { height: 340px; }
+  .bleed .map-md { height: 500px; }
+  .bleed .map-lg { height: 680px; }
+}
+
+/* Videos: as wide as the window allows while the whole 16:9 frame still fits on screen. */
+.bleed-video > figure { max-width: calc(82vh * 16 / 9); margin-inline: auto; }
+
+/* Images in the text: full width; tall images are kept within the screen height. */
+.wide-img { margin: 0; }
+.wide-img img { display: block; width: 100%; height: auto; max-height: 85vh; object-fit: contain; margin: 0; }
+.wide-img figcaption { max-width: 50rem; margin: .75rem auto 0; padding-inline: .25rem; font-size: .875rem; color: var(--mute); }
+
+/* Table of contents: above the text on smaller screens, in the left margin on wide ones. */
+.toc-rail { margin-bottom: 2.5rem; }
+@media (min-width: 80rem) {
+  .toc-rail { position: absolute; top: 0; bottom: 0; right: calc(100% + 1rem); width: 11.5rem; margin: 0; }
+  .toc-rail-inner {
+    position: sticky; top: 6rem; max-height: calc(100vh - 8rem); overflow-y: auto;
+    transition: opacity .25s ease, visibility .25s;
+  }
+  .toc-rail-inner.is-covered { opacity: 0; visibility: hidden; }
+  /* "More on this topic" and "Browse": below the article on smaller screens, right margin here. */
+  .side-rail { position: absolute; top: 0; bottom: 0; left: calc(100% + 1rem); width: 11.5rem; }
+  .side-rail-inner {
+    position: sticky; top: 6rem; max-height: calc(100vh - 8rem); overflow-y: auto;
+    margin: 0; padding: 0; border: 0; grid-template-columns: 1fr;
+    transition: opacity .25s ease, visibility .25s;
+  }
+  .side-rail-inner.is-covered { opacity: 0; visibility: hidden; }
+}
