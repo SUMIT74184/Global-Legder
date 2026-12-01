@@ -1,0 +1,52 @@
+---
+// Where the sign-up form lands without JS, and where the unsubscribe button lands. Also a plain
+// "subscribe" page to link to.
+import NewsletterShell from '../../components/NewsletterShell.astro';
+
+export const prerender = false;
+
+const states: Record<string, { title: string; text: string; ok: boolean; form?: boolean }> = {
+  sent: {
+    title: 'Check your inbox',
+    text: 'We’ve sent you a link to confirm your subscription. Click it and you’re in. Check your spam folder if it doesn’t arrive in a few minutes.',
+    ok: true,
+  },
+  invalid: { title: 'Get new pieces by email', text: 'That email doesn’t look right. Try again.', ok: false, form: true },
+  error: { title: 'Get new pieces by email', text: 'Something went wrong on our side. Try again in a minute.', ok: false, form: true },
+  unsubscribed: {
+    title: 'You’re unsubscribed',
+    text: 'You won’t get any more emails from us. Changed your mind? You can subscribe again below.',
+    ok: true,
+    form: true,
+  },
+  'invalid-link': {
+    title: 'That link doesn’t work',
+    text: 'It may have been used already or copied incompletely. If you still get emails, use the unsubscribe link in the latest one.',
+    ok: false,
+  },
+};
+const state = states[Astro.url.searchParams.get('state') ?? ''];
+const title = state?.title ?? 'Get new pieces by email';
+---
+
+<NewsletterShell title={title}>
+  {state && <p class:list={['form-msg mt-5', { 'form-msg-ok': state.ok }]} role={state.ok ? 'status' : 'alert'}>{state.text}</p>}
+  {
+    (!state || state.form) && (
+      <>
+        <p class="mt-4 text-ink-2">One email when new research, a case study or a report is out. No spam, and you can unsubscribe in one click.</p>
+        <form method="post" action="/api/newsletter/subscribe/" class="mt-6 grid gap-5">
+          <input type="hidden" name="source" value="page" />
+          <input type="hidden" name="lang" value="en" />
+          <div class="hidden" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
+          <label class="field-label">
+            Email
+            <span class="field" data-sketch="fill" data-sketch-r="8"><input type="email" name="email" autocomplete="email" required maxlength="254" /></span>
+          </label>
+          <button type="submit" class="btn btn-primary justify-center" data-sketch="fill">Subscribe</button>
+        </form>
+      </>
+    )
+  }
+  <p class="mt-6 text-sm text-ink-2"><a class="font-semibold text-clay-d underline" href="/">← Back to the site</a></p>
+</NewsletterShell>

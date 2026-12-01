@@ -9,6 +9,7 @@ import Footnotes from '../components/Footnotes.astro';
 import ArticleGrid from '../components/ArticleGrid.astro';
 import RichText from '../components/RichText.astro';
 import SaveButton from '../components/SaveButton.astro';
+import Subscribe from '../components/Subscribe.astro';
 import { related, type Article } from '../lib/articles';
 import { getProfile } from '../lib/profile';
 import { SITE } from '../lib/site';
@@ -148,6 +149,7 @@ const jsonld = {
         <Footnotes notes={article.footnotes} />
         <SourceList references={d.references} />
         <Updates updates={d.updates} />
+        {!preview && <Subscribe variant="card" />}
 
         <!-- Right margin on wide screens (mirrors the table of contents); below the article otherwise. -->
         <aside class="side-rail" lang={lang} data-pagefind-ignore>

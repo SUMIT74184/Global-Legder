@@ -34,6 +34,7 @@ const switchTo = englishOnly ? localPath(other, '/') : switchPath(path, other);
         ))
       }
       <a href="/login/" class="nav-link" data-auth-link data-account-label={tr.nav.account}>{tr.nav.signIn}</a>
+      <a href="/admin/" class="nav-link" data-admin-link hidden>{tr.nav.admin}</a>
       <a href={localPath(lang, '/search/')} class="nav-link !px-2" aria-label={tr.nav.search} aria-current={path === localPath(lang, '/search/') ? 'page' : undefined}>
         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
           <circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path>

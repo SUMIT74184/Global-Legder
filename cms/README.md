@@ -9,6 +9,7 @@ site's address (`localhost:4321/admin`), which forwards them here. See the main 
 | `src/collections/Articles.ts` | Pieces: research, case studies, financial reports (drafts, autosave, versions) |
 | `src/collections/Media.ts` | Images and chart CSVs |
 | `src/collections/Users.ts` | Admins, editors and readers; signup, login, saved pieces, newsletter topics |
+| `src/collections/Subscribers.ts` | Newsletter sign-ups (double opt-in): subscribe, confirm and unsubscribe endpoints; admins only |
 | `src/globals/Profile.ts` | The researcher profile shown at `/profile/` (English and Hindi text) |
 | `src/blocks.ts` | Rich-text blocks: line chart, bar chart, map, timeline, gallery, sticky note, YouTube; inline footnote |
 | `src/app/(payload)/custom.scss` | Admin theme: the site's palette, fonts and clay buttons |

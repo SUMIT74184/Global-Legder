@@ -568,3 +568,15 @@ html:not(.js) [data-sketch="fill"] { background: var(--card); }
   }
   .side-rail-inner.is-covered { opacity: 0; visibility: hidden; }
 }
+
+/* ── Newsletter sign-up (components/Subscribe.astro) ──────────────────── */
+.subscribe-form { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .9rem; }
+.subscribe-field { flex: 1 1 14rem; min-width: 0; }
+.subscribe-form .btn { flex: 0 0 auto; }
+.subscribe-msg { margin-top: .6rem; font-size: .875rem; color: var(--ink-2); }
+.subscribe-msg:empty { display: none; }
+.subscribe-msg.is-ok { color: var(--ink); }
+.subscribe-msg.is-bad { color: var(--bad); }
+.subscribe-footer { max-width: 26rem; margin-top: 1.75rem; }
+.subscribe-card { --sk-fill: var(--card); margin-top: 3.5rem; padding: 1.6rem 1.6rem 1.4rem; }
+@media (min-width: 40rem) { .subscribe-card { padding: 2rem 2.2rem 1.8rem; } }

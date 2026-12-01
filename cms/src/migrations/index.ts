@@ -1,5 +1,6 @@
 import * as migration_20261031_101459_initial from './20261031_101459_initial';
 import * as migration_20261104_180749_author_review from './20261104_180749_author_review';
+import * as migration_20261122_063021_newsletter from './20261122_063021_newsletter';
 
 export const migrations = [
   {
@@ -10,6 +11,11 @@ export const migrations = [
   {
     up: migration_20261104_180749_author_review.up,
     down: migration_20261104_180749_author_review.down,
-    name: '20261104_180749_author_review'
+    name: '20261104_180749_author_review',
+  },
+  {
+    up: migration_20261122_063021_newsletter.up,
+    down: migration_20261122_063021_newsletter.down,
+    name: '20261122_063021_newsletter'
   },
 ];

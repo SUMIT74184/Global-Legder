@@ -1,0 +1,27 @@
+---
+// The unsubscribe link in every newsletter: /newsletter/unsubscribe/?token=… Shows a button rather
+// than unsubscribing on open, so email scanners that follow links don't unsubscribe anyone.
+import NewsletterShell from '../../components/NewsletterShell.astro';
+
+export const prerender = false;
+
+const token = Astro.url.searchParams.get('token') ?? '';
+const valid = /^[a-f0-9]{48}$/.test(token);
+---
+
+<NewsletterShell title="Unsubscribe">
+  {
+    valid ? (
+      <>
+        <p class="mt-4 text-ink-2">Press the button and you won’t get any more newsletter emails from The Global Ledger.</p>
+        <form method="post" action="/api/newsletter/unsubscribe/" class="mt-6">
+          <input type="hidden" name="token" value={token} />
+          <button type="submit" class="btn btn-primary justify-center" data-sketch="fill">Unsubscribe me</button>
+        </form>
+      </>
+    ) : (
+      <p class="form-msg mt-5" role="alert">This link is incomplete. Use the unsubscribe link in the latest email exactly as it is.</p>
+    )
+  }
+  <p class="mt-6 text-sm text-ink-2"><a class="font-semibold text-clay-d underline" href="/">← Back to the site</a></p>
+</NewsletterShell>

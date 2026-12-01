@@ -1,0 +1,32 @@
+---
+// The link in the confirmation email: /newsletter/confirm/?token=… Opening it confirms the
+// subscription (double opt-in). See cms/src/collections/Subscribers.ts.
+import NewsletterShell from '../../components/NewsletterShell.astro';
+import { cms } from '../../lib/cms';
+
+export const prerender = false;
+
+const token = Astro.url.searchParams.get('token') ?? '';
+let state = 'invalid';
+try {
+  const res = await cms<{ state?: string }>('/cms-api/subscribers/confirm', { method: 'POST', body: JSON.stringify({ token }) });
+  state = res.data.state ?? (res.ok ? 'confirmed' : 'invalid');
+} catch {
+  state = 'error';
+}
+
+const views: Record<string, { title: string; text: string; ok: boolean }> = {
+  confirmed: { title: 'You’re subscribed', text: 'Thanks! You’ll get an email when a new piece is out. Every email has a one-click unsubscribe link.', ok: true },
+  expired: { title: 'That link has expired', text: 'Confirmation links work for 7 days. Subscribe again and we’ll send a fresh one.', ok: false },
+  invalid: { title: 'That link doesn’t work', text: 'It may be incomplete, or the subscription was cancelled. Subscribe again and we’ll send a fresh link.', ok: false },
+  error: { title: 'Something went wrong', text: 'We couldn’t confirm your subscription just now. Open the link again in a minute.', ok: false },
+};
+const view = views[state] ?? views.invalid;
+---
+
+<NewsletterShell title={view.title}>
+  <p class:list={['form-msg mt-5', { 'form-msg-ok': view.ok }]} role={view.ok ? 'status' : 'alert'}>{view.text}</p>
+  <p class="mt-6 text-sm text-ink-2">
+    {view.ok ? <a class="font-semibold text-clay-d underline" href="/articles/">Read the latest pieces →</a> : <a class="font-semibold text-clay-d underline" href="/newsletter/">Subscribe again →</a>}
+  </p>
+</NewsletterShell>

@@ -1,6 +1,7 @@
 ---
 import { SITE, TOPIC_KEYS, TYPE_KEYS } from '../lib/site';
 import { langOf, localPath, t, topicInfo, typeInfo } from '../lib/i18n';
+import Subscribe from './Subscribe.astro';
 
 const lang = langOf(Astro);
 const tr = t(lang);
@@ -11,6 +12,7 @@ const tr = t(lang);
     <div class="sm:col-span-2">
       <p class="font-hand text-xl text-ink">{SITE.name}</p>
       <p class="mt-2 max-w-xs text-mute">{tr.tagline}</p>
+      <Subscribe variant="footer" />
     </div>
     <nav aria-label={tr.footer.topics}>
       <p class="mb-2 font-semibold text-ink">{tr.footer.topics}</p>

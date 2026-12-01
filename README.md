@@ -63,7 +63,7 @@ pnpm dev       # the site on http://localhost:4321, admin at http://localhost:43
 | `cms/.env` | `PAYLOAD_SECRET` | Signs login tokens (`openssl rand -hex 32`, different per environment) |
 | `cms/.env` | `PAYLOAD_PUBLIC_URL` | The **site's** public address (`http://localhost:4321` in dev, `https://your-domain` in production) |
 | `cms/.env` | `DEPLOY_HOOK_URL` | Optional: the site's Vercel deploy hook, called when published content or the profile changes |
-| `cms/.env` | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL` | Uploads on Cloudflare R2. Empty `R2_BUCKET` = uploads stay in `cms/media/` |
+| `cms/.env` | `NEON_STORAGE_BUCKET`, `NEON_STORAGE_PUBLIC_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | Uploads on Neon Object Storage. Empty `NEON_STORAGE_BUCKET` = uploads stay in `cms/media/` |
 | `cms/.env` | `RESEND_API_KEY`, `EMAIL_FROM` | Password-reset emails through Resend. Without a key, Payload logs that an email was sent (address and subject only) |
 
 ## Daily use
@@ -124,19 +124,19 @@ Version 1 covers the full writing-to-reading loop: write in the admin, preview, 
 - Lighthouse scores.
 - Anything on Vercel (not deployed yet). The Vercel build output was checked locally: search index location and the `/admin` route.
 
-## Deployment (Vercel + Neon + Cloudflare)
+## Deployment (Vercel + Neon + Resend)
 
-The site is ready to deploy on free tiers: **Vercel Hobby** (site and CMS), **Neon** (Postgres), **Cloudflare R2** (uploads) and **Resend** (email). Moving to Vercel Pro ($20/month) is needed only once the site makes money: ads, sponsorships, affiliate links or paid reports.
+The site is ready to deploy on free tiers: **Vercel Hobby** (site and CMS), **Neon** (Postgres and uploads) and **Resend** (email). Moving to Vercel Pro ($20/month) is needed only once the site makes money: ads, sponsorships, affiliate links or paid reports.
 
 ```
                      https://your-domain  (Vercel project 1: the Astro site, repo root)
                         │
      /admin  /cms-api  /_next ──── forwarded ───> Vercel project 2: Payload CMS (cms/)
                         │                              │            │
-     everything else: pre-built pages + functions      │            └─> Cloudflare R2 (uploads)
+     everything else: pre-built pages + functions      │            └─> Neon Object Storage (uploads)
      (login, signup, account, /api/*, previews)        └─> Neon Postgres
                         │
-     images load straight from https://media.your-domain (R2), not through Vercel
+     images load straight from Neon Object Storage, not through Vercel
 ```
 
 ### What is already done in the code
@@ -145,7 +145,7 @@ The site is ready to deploy on free tiers: **Vercel Hobby** (site and CMS), **Ne
 - **Adapter switch**: `astro.config.mjs` uses `@astrojs/vercel` when it builds on Vercel and `@astrojs/node` everywhere else, so `pnpm build` / `pnpm start` still work locally.
 - **`/admin` on the site's domain**: the Astro Vercel adapter ignores rewrites in `vercel.json`, so `scripts/postbuild.mjs` adds a route to the build output that forwards `/admin`, `/cms-api` and `/_next` to the CMS project (`PAYLOAD_URL`). It also builds the Pagefind search index in the right folder. The CMS accepts admin requests from the site's domain (`serverActions.allowedOrigins` in `cms/next.config.ts`).
 - **Domain from env**: `SITE_URL`. Until it is set, Vercel builds use the project's `*.vercel.app` address, so you can deploy before buying a domain.
-- **Uploads on Cloudflare R2** (`@payloadcms/storage-s3` in `cms/src/payload.config.ts`), switched on by `R2_BUCKET`. Files load straight from R2's public address. Uploads go from the browser to R2 directly, so files over Vercel's 4.5 MB request limit still work. Without `R2_BUCKET` (dev), uploads stay in `cms/media/`.
+- **Uploads on Neon Object Storage** (`@payloadcms/storage-s3` in `cms/src/payload.config.ts`), switched on by `NEON_STORAGE_BUCKET`. Files load straight from the bucket's public address. Uploads go from the browser to Neon directly, so files over Vercel's 4.5 MB request limit still work. Without `NEON_STORAGE_BUCKET` (dev), uploads stay in `cms/media/`.
 - **Email through Resend** (`@payloadcms/email-resend`), switched on by `RESEND_API_KEY`.
 - **Forgot password**: `/forgot/` and `/reset/` pages; the email links to the site, so readers can reset too. Links last one hour and work once.
 - **Rebuild on publish**: publishing, unpublishing or deleting a piece, or saving the profile, calls `DEPLOY_HOOK_URL`.
@@ -154,7 +154,7 @@ The site is ready to deploy on free tiers: **Vercel Hobby** (site and CMS), **Ne
 
 ### Your steps (in this order)
 
-You'll need accounts on GitHub (done), **Vercel**, **Neon**, **Cloudflare** and **Resend**. Keep a note of each value as you go.
+You'll need accounts on GitHub (done), **Vercel**, **Neon** and **Resend**. Keep a note of each value as you go.
 
 #### 1. Secrets
 Generate a new CMS secret (don't reuse the dev one):
@@ -166,16 +166,10 @@ openssl rand -hex 32        # → PAYLOAD_SECRET
 1. neon.tech → New project, region **AWS Asia Pacific (Singapore)** or the one nearest your readers. Use the same region for both Vercel projects (Settings → Functions → Region).
 2. Copy the **pooled** connection string (Connection details → "Pooled connection"; the host contains `-pooler`). That is `DATABASE_URL`.
 
-#### 3. Cloudflare R2 (uploads)
-1. Cloudflare dashboard → R2 → enable it (asks for a card; free up to 10 GB, no charge for downloads).
-2. Create a bucket, e.g. `ledger-media` → `R2_BUCKET`. Your account ID is shown on the R2 page → `R2_ACCOUNT_ID`.
-3. Bucket → Settings → **Public access**: connect a custom domain such as `media.your-domain` (needs the domain on Cloudflare DNS). Until you have a domain, enable the `r2.dev` URL for testing only. That address → `R2_PUBLIC_URL` (no trailing slash).
-4. Bucket → Settings → **CORS policy**, so the admin can upload straight to R2 (add your real domain when you have it):
-   ```json
-   [{ "AllowedOrigins": ["https://your-site.vercel.app", "https://your-domain"],
-      "AllowedMethods": ["PUT", "GET"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3600 }]
-   ```
-5. R2 → Manage API tokens → Create token, **Object Read & Write**, only this bucket → `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
+#### 3. Neon Object Storage (uploads)
+1. In your Neon project, create a **public-read** bucket named `ledger-media`.
+2. Neon provides `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`. Copy them into the CMS environment. Set `NEON_STORAGE_BUCKET=ledger-media` and set `NEON_STORAGE_PUBLIC_URL` to the bucket's public URL.
+3. Configure the bucket's CORS policy to allow `PUT` and `GET` requests from `https://<site-project>.vercel.app`, then add `https://your-domain` after connecting your domain. Allow the headers required by S3 signed uploads.
 
 #### 4. Vercel project 2: the CMS (deploy this first)
 1. Vercel → Add New → Project → import `Global-Legder`. **Root Directory: `cms`**. Framework: Next.js. The build command comes from `cms/vercel.json`.
@@ -187,7 +181,7 @@ openssl rand -hex 32        # → PAYLOAD_SECRET
    | `DATABASE_URL` | Neon pooled string |
    | `PAYLOAD_SECRET` | from step 1 |
    | `PAYLOAD_PUBLIC_URL` | the **site's** address: `https://<site-project>.vercel.app` for now, later `https://your-domain` |
-   | `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL` | from step 3 |
+   | `NEON_STORAGE_BUCKET`, `NEON_STORAGE_PUBLIC_URL`, `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | from step 3 |
    | `RESEND_API_KEY`, `EMAIL_FROM` | from step 7 (can be added later) |
    | `DEPLOY_HOOK_URL` | from step 6 (added later) |
 
@@ -217,12 +211,12 @@ openssl rand -hex 32        # → PAYLOAD_SECRET
 3. Before a domain is verified, Resend only delivers to your own address, so test "Forgot password" with it.
 
 #### 8. Domain (when you buy one)
-1. Buying it through Cloudflare (at cost) keeps DNS, R2 and Resend in one place.
+1. You can buy the domain through any registrar. Cloudflare is a convenient choice for DNS and Resend verification.
 2. Site project → Settings → Domains → add `your-domain` (and `www`), and add the DNS records Vercel shows. In Cloudflare, set those records to **DNS only** (grey cloud).
-3. Update: `SITE_URL` (site), `PAYLOAD_PUBLIC_URL` (CMS), the R2 custom domain + `R2_PUBLIC_URL`, and the R2 CORS list. Redeploy both projects.
+3. Update `SITE_URL` (site), `PAYLOAD_PUBLIC_URL` (CMS), and the Neon Object Storage CORS list. Redeploy both projects.
 
 #### 9. Firewall
-**Rate limiting**: site project → Firewall → add a rule: path starts with `/api/auth/` → rate limit (e.g. 10 requests a minute per IP) → deny. Add the same rule for `/cms-api/users/login` and `/cms-api/users/forgot-password`.
+**Rate limiting**: site project → Firewall → add a rule: path starts with `/api/auth/` → rate limit (e.g. 10 requests a minute per IP) → deny. Add the same rule for `/api/newsletter/`, `/cms-api/users/login`, `/cms-api/users/forgot-password` and `/cms-api/subscribers/`.
 
 #### 10. Edit your details
 In `src/lib/site.ts`: `author` (your name), `youtube`, `github` and `contactEmail` (shown on the privacy and terms pages for data requests). Then read `/privacy/` and `/terms/` and adjust anything that doesn't fit. They are a starting point, not legal advice.
@@ -230,7 +224,7 @@ In `src/lib/site.ts`: `author` (your name), `youtube`, `github` and `contactEmai
 ### Backups
 
 - Neon keeps a short restore history on the free plan (point-in-time restore). For longer protection, export now and then: `pg_dump "<neon direct connection string>" > backups/neon-$(date +%F).sql` (use the non-pooled string for `pg_dump`).
-- R2 files are safe from Vercel redeploys. Copy them occasionally with `rclone` if you want a second copy.
+- Neon Object Storage files are safe from Vercel redeploys. Copy them occasionally if you want a second copy.
 
 ### Running a server instead
 
@@ -239,13 +233,13 @@ In `src/lib/site.ts`: `author` (your name), `youtube`, `github` and `contactEmai
 ## Pending work
 
 ### Done for deployment (31 Oct 2026)
-Migrations · Vercel adapter and `/admin` forwarding · Neon-ready database · R2 uploads · Resend email · forgot/reset password · rebuild on publish and profile save · honeypot · privacy and terms pages · `/admin` link on the account page fixed (it pointed at the CMS's own address).
+Migrations · Vercel adapter and `/admin` forwarding · Neon-ready database · Neon Object Storage uploads · Resend email · forgot/reset password · rebuild on publish and profile save · honeypot · privacy and terms pages · `/admin` link on the account page fixed (it pointed at the CMS's own address).
 
 ### Your side (see the steps above)
-- [ ] Create Neon, Cloudflare R2, Resend and Vercel accounts and fill in the environment variables
+- [ ] Create Neon, Resend and Vercel accounts and fill in the environment variables
 - [ ] Deploy the CMS, then the site; create the admin account straight away
 - [ ] Create the Vercel deploy hook → `DEPLOY_HOOK_URL`
-- [ ] Buy the domain; update `SITE_URL`, `PAYLOAD_PUBLIC_URL`, R2 domain and CORS
+- [ ] Buy the domain; update `SITE_URL`, `PAYLOAD_PUBLIC_URL`, and Neon Object Storage CORS
 - [ ] Firewall rate-limit rules on Vercel
 - [ ] `src/lib/site.ts`: author, YouTube, GitHub, contact email
 - [ ] Researcher profile in the admin; review `/privacy/` and `/terms/`
@@ -256,7 +250,7 @@ Migrations · Vercel adapter and `/admin` forwarding · Neon-ready database · R
 
 ### Next: testing and polish
 - [ ] Test on a real phone (Android and iPhone) and run Lighthouse
-- [ ] Test the whole flow on the live site: admin login through `/admin`, an upload larger than 4.5 MB, publish → automatic rebuild, signup, Save, forgot password with a real email, account deletion
+- [ ] Test the whole flow on the live site: admin login through `/admin`, an upload larger than 4.5 MB, publish → automatic rebuild, signup, Save, forgot password with a real email, newsletter subscribe → confirmation email → confirm → unsubscribe, account deletion
 - [ ] Have someone check the Hindi in `src/lib/i18n.ts`
 - [ ] Submit `sitemap-index.xml` to Google Search Console
 - [ ] Confirm brand: palette, logo, favicon
@@ -270,7 +264,7 @@ Migrations · Vercel adapter and `/admin` forwarding · Neon-ready database · R
 ## Roadmap (after launch)
 
 **Readers**
-- [ ] Newsletter sending (Buttondown or Resend broadcasts) using readers' chosen topics
+- [ ] Newsletter sending (Resend broadcasts) to **Active** subscribers, with each subscriber's unsubscribe link `/newsletter/unsubscribe/?token=<their token>`. Sign-up is already done: the Subscribe box in the footer and at the end of each piece, double opt-in by email, list under **Subscribers** in the admin (admins only). Locally, without `RESEND_API_KEY`, the confirmation link is printed in the CMS terminal
 - [ ] Comments for signed-in readers, with moderation in the admin
 - [ ] Paid reports later (membership + Razorpay)
 - [ ] A Hindi RSS feed (`/hi/rss.xml`)

@@ -9,6 +9,7 @@ import sharp from 'sharp'
 
 import { Articles } from './collections/Articles'
 import { Media } from './collections/Media'
+import { Subscribers } from './collections/Subscribers'
 import { Users } from './collections/Users'
 import { Profile } from './globals/Profile'
 
@@ -43,7 +44,7 @@ export default buildConfig({
     defaultLocale: 'en',
     fallback: true,
   },
-  collections: [Articles, Media, Users],
+  collections: [Articles, Media, Users, Subscribers],
   globals: [Profile],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
@@ -66,30 +67,31 @@ export default buildConfig({
     : undefined,
   sharp,
   plugins: [
-    // Uploads go to Cloudflare R2 when R2_BUCKET is set (production: Vercel's disk is wiped on
-    // every deploy). Files are public and load straight from R2_PUBLIC_URL, not through the CMS.
-    // Without it they stay in media/ on disk.
+    // Uploads go to Neon Object Storage when a bucket is configured. Neon supplies standard
+    // AWS_* credentials, which Payload can use through its S3-compatible adapter. Production
+    // files load from the bucket's public URL; without these values they stay in media/ on disk.
     s3Storage({
-      enabled: Boolean(process.env.R2_BUCKET),
-      // Same database columns with or without R2, so one set of migrations fits dev and production.
+      enabled: Boolean(process.env.NEON_STORAGE_BUCKET),
+      // Same database columns with or without object storage, so one set of migrations fits dev
+      // and production.
       alwaysInsertFields: true,
-      // The browser uploads straight to R2, past Vercel's 4.5 MB request limit. Needs a CORS rule
-      // on the bucket (see the README).
+      // The browser uploads straight to object storage, past Vercel's 4.5 MB request limit.
+      // Configure the bucket's CORS rule for the public site (see the README).
       clientUploads: true,
       collections: {
         media: {
           disablePayloadAccessControl: true,
           generateFileURL: ({ filename, prefix }) =>
-            `${(process.env.R2_PUBLIC_URL || '').replace(/\/$/, '')}/${prefix ? `${prefix}/` : ''}${filename}`,
+            `${(process.env.NEON_STORAGE_PUBLIC_URL || '').replace(/\/$/, '')}/${prefix ? `${prefix}/` : ''}${filename}`,
         },
       },
-      bucket: process.env.R2_BUCKET || '',
+      bucket: process.env.NEON_STORAGE_BUCKET || '',
       config: {
-        endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-        region: 'auto',
+        endpoint: process.env.AWS_ENDPOINT_URL_S3 || process.env.NEON_STORAGE_ENDPOINT || '',
+        region: process.env.AWS_REGION || 'auto',
         credentials: {
-          accessKeyId: process.env.R2_ACCESS_KEY_ID || '',
-          secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || '',
+          accessKeyId: process.env.AWS_ACCESS_KEY_ID || process.env.NEON_STORAGE_ACCESS_KEY_ID || '',
+          secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || process.env.NEON_STORAGE_SECRET_ACCESS_KEY || '',
         },
       },
     }),

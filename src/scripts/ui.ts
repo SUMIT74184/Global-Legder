@@ -1,5 +1,5 @@
 // Small interactive bits: theme toggle, YouTube click-to-load, table-of-contents highlight,
-// signed-in header link, saved state of Save buttons.
+// signed-in header links, saved state of Save buttons.
 
 function setTheme(theme: 'light' | 'dark') {
   document.documentElement.dataset.theme = theme;
@@ -91,6 +91,41 @@ function initArticleLayout() {
   update();
 }
 
+// Newsletter forms (components/Subscribe.astro): submit in place and show the answer under the
+// field. Without JS the form posts normally and lands on /newsletter/.
+function initSubscribe() {
+  document.querySelectorAll<HTMLFormElement>('form[data-subscribe]:not([data-ready])').forEach((form) => {
+    form.dataset.ready = '';
+    const msg = form.parentElement?.querySelector<HTMLElement>('[data-subscribe-msg]');
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const show = (text: string, kind: 'ok' | 'bad' | '') => {
+      if (!msg) return;
+      msg.textContent = text;
+      msg.classList.toggle('is-ok', kind === 'ok');
+      msg.classList.toggle('is-bad', kind === 'bad');
+    };
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (button) button.disabled = true;
+      show(form.dataset.sending ?? '', '');
+      try {
+        const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
+        const { state } = (await res.json()) as { state?: string };
+        if (state === 'sent') {
+          show(form.dataset.sent ?? '', 'ok');
+          form.reset();
+        } else {
+          show((state === 'invalid' ? form.dataset.invalid : form.dataset.error) ?? '', 'bad');
+        }
+      } catch {
+        show(form.dataset.error ?? '', 'bad');
+      } finally {
+        if (button) button.disabled = false;
+      }
+    });
+  });
+}
+
 // `gl_session` is a non-secret flag cookie set at login (the real token is HTTP-only).
 const signedIn = () => document.cookie.split('; ').some((c) => c === 'gl_session=1');
 
@@ -101,6 +136,24 @@ function initAuthLink() {
     a.textContent = a.dataset.accountLabel ?? 'Account';
     if (location.pathname.startsWith('/account/')) a.setAttribute('aria-current', 'page');
   });
+}
+
+// The session cookie is HTTP-only, so ask the server whether this account is an admin before
+// showing the CMS link. The CMS still enforces its own role checks for every admin request.
+async function initAdminLink() {
+  if (!signedIn()) return;
+  try {
+    const res = await fetch('/api/auth/session/', { credentials: 'same-origin' });
+    if (!res.ok) return;
+    const { role } = (await res.json()) as { role?: string };
+    if (role !== 'admin') return;
+    document.querySelectorAll<HTMLAnchorElement>('[data-admin-link]').forEach((a) => {
+      a.hidden = false;
+      if (location.pathname.startsWith('/admin/')) a.setAttribute('aria-current', 'page');
+    });
+  } catch {
+    // The account link remains available if the session request cannot be reached.
+  }
 }
 
 async function initSaveButtons() {
@@ -126,6 +179,8 @@ export function initUi() {
   initYouTube();
   initToc();
   initArticleLayout();
+  initSubscribe();
   initAuthLink();
+  void initAdminLink();
   initSaveButtons();
 }

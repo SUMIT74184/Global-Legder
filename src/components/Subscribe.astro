@@ -1,0 +1,61 @@
+---
+// Newsletter sign-up: an email field and a Subscribe button. "footer" is the small version in every
+// page's footer; "card" is the box at the end of each piece. With JS (scripts/ui.ts) it submits in
+// place and shows the result under the field; without JS it posts and lands on /newsletter/.
+// The CMS emails a confirmation link (double opt-in): see cms/src/collections/Subscribers.ts.
+import { langOf, t } from '../lib/i18n';
+
+interface Props {
+  variant?: 'footer' | 'card';
+}
+
+const { variant = 'footer' } = Astro.props;
+const lang = langOf(Astro);
+const tr = t(lang).newsletter;
+const id = `nl-${variant}`;
+const source = variant === 'card' ? 'article' : 'footer';
+---
+
+<section
+  class:list={['subscribe', `subscribe-${variant}`]}
+  aria-labelledby={`${id}-title`}
+  data-sketch={variant === 'card' ? 'fill' : undefined}
+  data-sketch-r={variant === 'card' ? '14' : undefined}
+  lang={lang}
+  data-pagefind-ignore
+>
+  {
+    variant === 'card' ? (
+      <>
+        <p id={`${id}-title`} class="font-serif text-2xl font-semibold leading-snug text-ink">{tr.cardTitle}</p>
+        <p class="mt-2 text-ink-2">{tr.cardText}</p>
+      </>
+    ) : (
+      <>
+        <p id={`${id}-title`} class="font-semibold text-ink">{tr.footerTitle}</p>
+        <p class="mt-1 text-mute">{tr.footerText}</p>
+      </>
+    )
+  }
+  <form
+    method="post"
+    action="/api/newsletter/subscribe/"
+    class="subscribe-form"
+    data-subscribe
+    data-sending={tr.sending}
+    data-sent={tr.sent}
+    data-invalid={tr.invalid}
+    data-error={tr.error}
+  >
+    <input type="hidden" name="lang" value={lang} />
+    <input type="hidden" name="source" value={source} />
+    <!-- Honeypot: people never see or fill this; bots that do are ignored. -->
+    <div class="hidden" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
+    <label class="sr-only" for={`${id}-email`}>{tr.label}</label>
+    <span class="field subscribe-field" data-sketch="fill" data-sketch-r="8">
+      <input id={`${id}-email`} type="email" name="email" autocomplete="email" required maxlength="254" placeholder={tr.placeholder} />
+    </span>
+    <button type="submit" class="btn btn-primary justify-center" data-sketch="fill">{tr.button}</button>
+  </form>
+  <p class="subscribe-msg" role="status" aria-live="polite" data-subscribe-msg></p>
+</section>

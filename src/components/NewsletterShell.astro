@@ -1,0 +1,20 @@
+---
+// Shared frame for the /newsletter/ pages: one centred card.
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<BaseLayout title={title} noindex>
+  <section class="mx-auto max-w-xl px-4 py-16 sm:px-6">
+    <div class="card p-6 sm:p-8" data-sketch="fill" data-sketch-r="16" style="--tilt:-.4deg">
+      <p class="font-hand text-lg text-clay-d">Newsletter</p>
+      <h1 class="mt-1 font-serif text-3xl font-semibold text-ink">{title}</h1>
+      <slot />
+    </div>
+  </section>
+</BaseLayout>
