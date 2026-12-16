@@ -4,7 +4,7 @@ import type {
   CollectionBeforeChangeHook,
   CollectionConfig,
 } from 'payload'
-import { BlocksFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
+import { BlocksFeature, EXPERIMENTAL_TableFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 
 import { adminOrOwnDraft, canUseAdmin, isStaff, isStaffField, readPieces, staffOrOwnPiece } from '../access'
 import {
@@ -177,6 +177,8 @@ export const Articles: CollectionConfig = {
                     blocks: [ChartBlock, BarChartBlock, MapBlock, TimelineBlock, GalleryBlock, NoteBlock, YouTubeBlock],
                     inlineBlocks: [FootnoteBlock],
                   }),
+                  // Tables in the editor, and Markdown tables (| a | b |) from Claude become real tables.
+                  EXPERIMENTAL_TableFeature(),
                 ],
               }),
             },
