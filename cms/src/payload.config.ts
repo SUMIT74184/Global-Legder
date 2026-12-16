@@ -17,6 +17,13 @@ import { ledgerMCP } from './mcp'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+// Reads a setting, removing spaces and quote marks around it. Dashboards such as Vercel's keep
+// quotes literally, so AWS_REGION="us-east-2" would otherwise reach the storage client with the quotes.
+const env = (name: string) => {
+  const value = process.env[name]?.trim().replace(/^(['"])(.*)\1$/, '$2').trim()
+  return value || undefined
+}
+
 // The public address of the site, as an origin: "https://example.com" with no path or trailing slash.
 // Payload trusts the login cookie on a save only when the browser's Origin header equals one of the
 // addresses in `csrf`; anything else (a trailing slash in the env var, the CMS's own *.vercel.app
@@ -28,12 +35,12 @@ const origin = (url: string | undefined) => {
     return undefined
   }
 }
-const SERVER_URL = origin(process.env.PAYLOAD_PUBLIC_URL?.trim()) || 'http://localhost:4321'
+const SERVER_URL = origin(env('PAYLOAD_PUBLIC_URL')) || 'http://localhost:4321'
 const TRUSTED_ORIGINS = [
   SERVER_URL,
   // The CMS's own addresses on Vercel, for when the admin is opened there instead of through the site.
-  origin(process.env.VERCEL_PROJECT_PRODUCTION_URL),
-  origin(process.env.VERCEL_URL),
+  origin(env('VERCEL_PROJECT_PRODUCTION_URL')),
+  origin(env('VERCEL_URL')),
   'http://localhost:3000',
 ].filter((o, i, all): o is string => Boolean(o) && all.indexOf(o) === i)
 
@@ -69,21 +76,21 @@ export default buildConfig({
   collections: [Articles, Media, Users, Subscribers],
   globals: [Profile],
   editor: lexicalEditor(),
-  secret: process.env.PAYLOAD_SECRET || '',
+  secret: env('PAYLOAD_SECRET') || '',
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   db: postgresAdapter({
     pool: {
-      connectionString: process.env.DATABASE_URL || '',
+      connectionString: env('DATABASE_URL') || '',
     },
   }),
   // Emails (password reset) go through Resend when RESEND_API_KEY is set; without it Payload
   // prints them to the console, which is enough in dev.
-  email: process.env.RESEND_API_KEY
+  email: env('RESEND_API_KEY')
     ? resendAdapter({
-        apiKey: process.env.RESEND_API_KEY,
-        defaultFromAddress: process.env.EMAIL_FROM || 'onboarding@resend.dev',
+        apiKey: env('RESEND_API_KEY') || '',
+        defaultFromAddress: env('EMAIL_FROM') || 'onboarding@resend.dev',
         defaultFromName: 'The Global Ledger',
       })
     : undefined,
@@ -95,7 +102,7 @@ export default buildConfig({
     // AWS_* credentials, which Payload can use through its S3-compatible adapter. Production
     // files load from the bucket's public URL; without these values they stay in media/ on disk.
     s3Storage({
-      enabled: Boolean(process.env.NEON_STORAGE_BUCKET),
+      enabled: Boolean(env('NEON_STORAGE_BUCKET')),
       // Same database columns with or without object storage, so one set of migrations fits dev
       // and production.
       alwaysInsertFields: true,
@@ -106,16 +113,16 @@ export default buildConfig({
         media: {
           disablePayloadAccessControl: true,
           generateFileURL: ({ filename, prefix }) =>
-            `${(process.env.NEON_STORAGE_PUBLIC_URL || '').replace(/\/$/, '')}/${prefix ? `${prefix}/` : ''}${filename}`,
+            `${(env('NEON_STORAGE_PUBLIC_URL') || '').replace(/\/$/, '')}/${prefix ? `${prefix}/` : ''}${filename}`,
         },
       },
-      bucket: process.env.NEON_STORAGE_BUCKET || '',
+      bucket: env('NEON_STORAGE_BUCKET') || '',
       config: {
-        endpoint: process.env.AWS_ENDPOINT_URL_S3 || process.env.NEON_STORAGE_ENDPOINT || '',
-        region: process.env.AWS_REGION || 'auto',
+        endpoint: env('AWS_ENDPOINT_URL_S3') || env('NEON_STORAGE_ENDPOINT') || '',
+        region: env('AWS_REGION') || 'auto',
         credentials: {
-          accessKeyId: process.env.AWS_ACCESS_KEY_ID || process.env.NEON_STORAGE_ACCESS_KEY_ID || '',
-          secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || process.env.NEON_STORAGE_SECRET_ACCESS_KEY || '',
+          accessKeyId: env('AWS_ACCESS_KEY_ID') || env('NEON_STORAGE_ACCESS_KEY_ID') || '',
+          secretAccessKey: env('AWS_SECRET_ACCESS_KEY') || env('NEON_STORAGE_SECRET_ACCESS_KEY') || '',
         },
       },
     }),
