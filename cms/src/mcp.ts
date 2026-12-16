@@ -72,6 +72,8 @@ export function bodyToMarkdown(req: PayloadRequest, body: Body | null | undefine
   if (!body?.root) return ''
   const data = structuredClone(body)
   const notes: string[] = []
+  // Same note and link → same [^n], so a source cited several times gets one definition.
+  const noteNumber = new Map<string, number>()
   const label = (n: Node) => {
     const f = (n.fields ?? {}) as Record<string, unknown>
     if (n.type === 'upload') return `image${typeof n.value === 'object' && n.value ? ` "${(n.value as { alt?: string }).alt ?? ''}"` : ''}`
@@ -82,8 +84,14 @@ export function bodyToMarkdown(req: PayloadRequest, body: Body | null | undefine
     children.map((n) => {
       if (n.type === 'inlineBlock' && (n.fields as { blockType?: string })?.blockType === 'footnote') {
         const f = n.fields as { note?: string; url?: string }
-        notes.push(`[^${notes.length + 1}]: ${(f.note ?? '').replace(/\s+/g, ' ').trim()}${f.url ? ` ${f.url}` : ''}`)
-        return { type: 'text', text: `[^${notes.length}]`, format: 0, detail: 0, mode: 'normal', style: '', version: 1 }
+        const def = `${(f.note ?? '').replace(/\s+/g, ' ').trim()}${f.url ? ` ${f.url.trim()}` : ''}`
+        let num = noteNumber.get(def)
+        if (!num) {
+          num = notes.length + 1
+          noteNumber.set(def, num)
+          notes.push(`[^${num}]: ${def}`)
+        }
+        return { type: 'text', text: `[^${num}]`, format: 0, detail: 0, mode: 'normal', style: '', version: 1 }
       }
       if (n.type === 'block' || n.type === 'upload' || n.type === 'inlineBlock') {
         const key = keepKey(n)

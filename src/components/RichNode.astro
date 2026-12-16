@@ -138,7 +138,7 @@ const pathOf = (text: unknown) =>
       case 'inlineBlock': {
         if (n.fields?.blockType === 'footnote' && n.fn) {
           return (
-            <sup class="footnote-ref"><a id={`fnref-${n.fn}`} href={`#fn-${n.fn}`} title={String(n.fields.note ?? '')}>{n.fn}</a></sup>
+            <sup class="footnote-ref"><a id={n.fnRef ?? `fnref-${n.fn}`} href={`#fn-${n.fn}`} title={String(n.fields.note ?? '')}>{n.fn}</a></sup>
           );
         }
         return null;

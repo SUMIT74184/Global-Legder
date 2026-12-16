@@ -12,6 +12,7 @@ export interface LexNode {
   value?: any;
   slug?: string; // added by indexHeadings
   fn?: number; // added by indexFootnotes
+  fnRef?: string; // added by indexFootnotes: unique id of this marker
   [key: string]: unknown;
 }
 
@@ -60,13 +61,26 @@ export interface Footnote {
 }
 
 // Numbers the inline Footnote blocks in reading order (sets `fn` on each) and returns them for the
-// notes list under the text.
+// notes list under the text. Blocks with the same note and link share one number and one entry, so a
+// source cited several times is listed once. Each marker still gets its own id (`fnRef`); the note's
+// back-link goes to the first.
 export function indexFootnotes(body: LexicalRoot | null): Footnote[] {
   const notes: Footnote[] = [];
+  const byKey = new Map<string, { n: number; uses: number }>();
   const walk = (n: LexNode) => {
     if (n.type === 'inlineBlock' && n.fields?.blockType === 'footnote') {
-      n.fn = notes.length + 1;
-      notes.push({ n: n.fn, note: String(n.fields.note ?? ''), url: safeHref(n.fields.url) });
+      const note = String(n.fields.note ?? '').replace(/\s+/g, ' ').trim();
+      const url = safeHref(n.fields.url);
+      const key = `${note}\u0000${url ?? ''}`;
+      let entry = byKey.get(key);
+      if (!entry) {
+        entry = { n: notes.length + 1, uses: 0 };
+        byKey.set(key, entry);
+        notes.push({ n: entry.n, note, url });
+      }
+      entry.uses += 1;
+      n.fn = entry.n;
+      n.fnRef = entry.uses === 1 ? `fnref-${entry.n}` : `fnref-${entry.n}-${entry.uses}`;
     }
     n.children?.forEach(walk);
   };
