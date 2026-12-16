@@ -120,6 +120,9 @@ export default buildConfig({
       config: {
         endpoint: env('AWS_ENDPOINT_URL_S3') || env('NEON_STORAGE_ENDPOINT') || '',
         region: env('AWS_REGION') || 'auto',
+        // Put the bucket in the path (endpoint/ledger-media/file), not the hostname. Neon's certificate
+        // covers *.storage.…neon.tech, one label deep, so ledger-media.br-….storage.…neon.tech fails TLS.
+        forcePathStyle: true,
         credentials: {
           accessKeyId: env('AWS_ACCESS_KEY_ID') || env('NEON_STORAGE_ACCESS_KEY_ID') || '',
           secretAccessKey: env('AWS_SECRET_ACCESS_KEY') || env('NEON_STORAGE_SECRET_ACCESS_KEY') || '',
