@@ -1,6 +1,7 @@
 import * as migration_20261031_101459_initial from './20261031_101459_initial';
 import * as migration_20261104_180749_author_review from './20261104_180749_author_review';
 import * as migration_20261122_063021_newsletter from './20261122_063021_newsletter';
+import * as migration_20261210_080200_mcp from './20261210_080200_mcp';
 
 export const migrations = [
   {
@@ -16,6 +17,11 @@ export const migrations = [
   {
     up: migration_20261122_063021_newsletter.up,
     down: migration_20261122_063021_newsletter.down,
-    name: '20261122_063021_newsletter'
+    name: '20261122_063021_newsletter',
+  },
+  {
+    up: migration_20261210_080200_mcp.up,
+    down: migration_20261210_080200_mcp.down,
+    name: '20261210_080200_mcp'
   },
 ];

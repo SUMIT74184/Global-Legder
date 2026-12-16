@@ -12,6 +12,7 @@ import { Media } from './collections/Media'
 import { Subscribers } from './collections/Subscribers'
 import { Users } from './collections/Users'
 import { Profile } from './globals/Profile'
+import { ledgerMCP } from './mcp'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -67,6 +68,8 @@ export default buildConfig({
     : undefined,
   sharp,
   plugins: [
+    // Claude connects at /cms-api/mcp with a key from MCP → API Keys (see src/mcp.ts).
+    ledgerMCP,
     // Uploads go to Neon Object Storage when a bucket is configured. Neon supplies standard
     // AWS_* credentials, which Payload can use through its S3-compatible adapter. Production
     // files load from the bucket's public URL; without these values they stay in media/ on disk.

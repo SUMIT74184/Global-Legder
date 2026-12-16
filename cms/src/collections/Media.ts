@@ -18,6 +18,14 @@ export const Media: CollectionConfig = {
       type: 'text',
       admin: { description: 'For images: what the image shows. For CSV files: what the data is.' },
     },
+    {
+      type: 'row',
+      fields: [
+        { name: 'credit', type: 'text', admin: { description: 'Photographer, creator or owner' } },
+        { name: 'license', label: 'Licence', type: 'text', admin: { description: 'e.g. CC BY 4.0, Public domain, own photo' } },
+      ],
+    },
+    { name: 'sourceUrl', label: 'Source URL', type: 'text', admin: { description: 'Where the image comes from' } },
   ],
   upload: {
     mimeTypes: ['image/*', 'text/csv', 'application/vnd.ms-excel'],

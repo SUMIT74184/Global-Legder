@@ -80,6 +80,13 @@ pnpm dev       # the site on http://localhost:4321, admin at http://localhost:43
 - **Editors**: create a user in Admin → Users and set Role to Editor. Editors can write and publish but can't delete pieces or change roles.
 - **Readers** sign up on the site (`/signup/`). They can save pieces, choose newsletter topics, change their name and password, and delete their account at `/account/`. They can't open the admin panel.
 - In dev, edits show on the site on the next page load. In production, public pages are pre-built: publishing, unpublishing or deleting a piece, or saving the profile, triggers a rebuild through `DEPLOY_HOOK_URL` (about a minute).
+- **Writing with Claude (MCP)**: Claude Code, Claude Desktop or claude.ai can research and draft pieces through `/cms-api/mcp` (`cms/src/mcp.ts`). It writes drafts only; you publish. The rules it follows (your sources first, otherwise only open public sources, every claim footnoted, only licensed images) are sent to Claude by the server itself.
+  1. Choose the byline: create a user (e.g. "Ledger Research Desk", Role **Author**) for drafts under that name, or use your own account for drafts under your name.
+  2. Admin → MCP → **API Keys** → Create: pick that user, tick **Enable API key**, copy the key and save. Only admins see this page. Untick a tool there to switch it off.
+  3. Connect Claude Code (once, from any folder):
+     `claude mcp add --transport http --scope user ledger https://<site>/cms-api/mcp --header "Authorization: Bearer <key>"`
+     In claude.ai: Settings → Connectors → Add custom connector, same URL, the key under Request headers.
+  4. Ask, e.g. "Draft a case study on X using these figures: …", or run the `/mcp__ledger__write_piece` prompt. Tools: `list_pieces`, `get_piece`, `create_draft`, `update_draft`, `upload_image`. Drafts by an author account go through the review like any author's; drafts by your own account wait for you to publish.
 - **Changing collections or fields**: in dev Payload updates the local database by itself, but production only changes through migrations. Run `pnpm --dir cms payload migrate:create <name>` and commit the file; Vercel applies it on the next CMS deploy.
 
 ## Version 1.0 — complete (29 Oct 2026)
