@@ -487,7 +487,8 @@ const adminOnlyKeys = (collection: CollectionConfig): CollectionConfig => ({
       ? {
           ...f,
           access: { ...f.access, create: isAdminField },
-          admin: { ...f.admin, description: 'The account the key acts as. Drafts carry its name as the byline.' },
+          // Accounts are made under Users; the inline "+" drawer is turned off here.
+          admin: { ...f.admin, allowCreate: false, description: 'The account Claude acts as: drafts show its name, and Claude gets its permissions. Create the account under Users first.' },
         }
       : f,
   ) as CollectionConfig['fields'],

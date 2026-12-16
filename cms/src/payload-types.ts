@@ -354,7 +354,7 @@ export interface Subscriber {
 export interface PayloadMcpApiKey {
   id: number;
   /**
-   * The account the key acts as. Drafts carry its name as the byline.
+   * The account Claude acts as: drafts show its name, and Claude gets its permissions. Create the account under Users first.
    */
   user: number | User;
   /**

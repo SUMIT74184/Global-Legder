@@ -17,10 +17,31 @@ import { ledgerMCP } from './mcp'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+// The public address of the site, as an origin: "https://example.com" with no path or trailing slash.
+// Payload trusts the login cookie on a save only when the browser's Origin header equals one of the
+// addresses in `csrf`; anything else (a trailing slash in the env var, the CMS's own *.vercel.app
+// address) makes saves run signed out, so new users fall back to Reader and edits are refused.
+const origin = (url: string | undefined) => {
+  try {
+    return url ? new URL(url.includes('://') ? url : `https://${url}`).origin : undefined
+  } catch {
+    return undefined
+  }
+}
+const SERVER_URL = origin(process.env.PAYLOAD_PUBLIC_URL?.trim()) || 'http://localhost:4321'
+const TRUSTED_ORIGINS = [
+  SERVER_URL,
+  // The CMS's own addresses on Vercel, for when the admin is opened there instead of through the site.
+  origin(process.env.VERCEL_PROJECT_PRODUCTION_URL),
+  origin(process.env.VERCEL_URL),
+  'http://localhost:3000',
+].filter((o, i, all): o is string => Boolean(o) && all.indexOf(o) === i)
+
 export default buildConfig({
-  // The public address of the site. The admin panel and media are served through it at /admin and
-  // /cms-api (the site proxies them here), so upload URLs and admin requests use the site's origin.
-  serverURL: process.env.PAYLOAD_PUBLIC_URL || 'http://localhost:4321',
+  // The admin panel and media are served through the site at /admin and /cms-api (the site proxies
+  // them here), so upload URLs and admin requests use the site's origin.
+  serverURL: SERVER_URL,
+  csrf: TRUSTED_ORIGINS,
   // /api on the site belongs to the Astro endpoints (/api/auth, /api/account).
   routes: { api: '/cms-api' },
   admin: {
