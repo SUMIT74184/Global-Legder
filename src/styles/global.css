@@ -546,9 +546,25 @@ html:not(.js) [data-sketch="fill"] { background: var(--card); }
 .bleed-video > figure { max-width: calc(82vh * 16 / 9); margin-inline: auto; }
 
 /* Images in the text: full width; tall images are kept within the screen height. */
-.wide-img { margin: 0; }
+/* margin-block only: a plain `margin: 0` here overrode .bleed-img's centring and pushed photos left. */
+.wide-img { margin-block: 0; }
 .wide-img img { display: block; width: 100%; height: auto; max-height: 85vh; object-fit: contain; margin: 0; }
 .wide-img figcaption { max-width: 50rem; margin: .75rem auto 0; padding-inline: .25rem; font-size: .875rem; color: var(--mute); }
+/* Photo credit and licence: under the hero, and after the caption of a photo in the text. */
+.photo-credit { max-width: 64rem; margin: .5rem auto 0; padding-inline: .6rem; text-align: right; font: .75rem/1.4 var(--font-sans); color: var(--mute); }
+.photo-credit-inline { display: block; margin-top: .2rem; font: .75rem/1.4 var(--font-sans); }
+.photo-credit a, .photo-credit-inline a { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
+
+/* Tables in the text: compact sans figures in aligned columns, header row set off, sideways scroll on phones. */
+.article-prose .table-wrap { overflow-x: auto; margin-block: 1.75rem; border: 1px solid var(--rule); border-radius: 10px; background: var(--card); }
+.article-prose .table-wrap table { margin: 0; width: 100%; font: .9rem/1.45 var(--font-sans); font-variant-numeric: tabular-nums; }
+.article-prose .table-wrap th, .article-prose .table-wrap td { padding: .55rem .85rem; vertical-align: top; }
+.article-prose .table-wrap thead th { background: var(--paper-2); color: var(--ink); font-weight: 600; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.article-prose .table-wrap tbody tr + tr td, .article-prose .table-wrap tbody tr + tr th { border-top: 1px solid var(--rule); }
+.article-prose .table-wrap tbody td:first-child { color: var(--ink); }
+.article-prose .table-wrap td:not(:first-child), .article-prose .table-wrap th:not(:first-child) { text-align: right; }
+/* A one-line "Source: …" paragraph right after a table reads as its note. */
+.article-prose .table-wrap + p:has(> em:first-child) { margin-top: -1rem; font-size: .85rem; color: var(--mute); }
 
 /* Table of contents: above the text on smaller screens, in the left margin on wide ones. */
 .toc-rail { margin-bottom: 2.5rem; }

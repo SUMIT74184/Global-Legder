@@ -13,7 +13,14 @@ export interface Media {
   url: string;
   alt?: string | null;
   mimeType?: string | null;
+  credit?: string | null;
+  license?: string | null;
+  sourceUrl?: string | null;
 }
+
+// "Photo: Jane Doe / Wikimedia Commons · CC BY 4.0", shown under a picture; empty when nothing is recorded.
+export const photoCredit = (m?: Partial<Media> | null) =>
+  [m?.credit?.trim() && `Photo: ${m.credit.trim()}`, m?.license?.trim()].filter(Boolean).join(' · ');
 
 export interface ArticleDoc {
   id: number;
@@ -45,6 +52,8 @@ export interface Article {
     updated?: Date;
     hero?: string;
     heroAlt: string;
+    heroCredit: string;
+    heroSource?: string;
     featured: boolean;
     references: { id: string; title: string; publisher?: string; url: string; archived?: string; accessed?: Date }[];
     updates: { date: Date; note: string }[];
@@ -75,6 +84,8 @@ export function toArticle(doc: ArticleDoc, lang: Lang = 'en', translations: Lang
       updated: doc.updated ? new Date(doc.updated) : undefined,
       hero: hero?.url,
       heroAlt: hero?.alt ?? '',
+      heroCredit: photoCredit(hero),
+      heroSource: hero?.sourceUrl ?? undefined,
       featured: !!doc.featured,
       references: (doc.references ?? []).map((r) => ({
         id: r.id,

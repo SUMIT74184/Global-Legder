@@ -129,6 +129,11 @@ const jsonld = {
                 <img src={d.hero} alt={d.heroAlt} />
               </div>
             </div>
+            {d.heroCredit && (
+              <p class="photo-credit">
+                {d.heroSource && /^https?:/.test(d.heroSource) ? <a href={d.heroSource} rel="noopener noreferrer">{d.heroCredit}</a> : d.heroCredit}
+              </p>
+            )}
           </div>
         )
       }

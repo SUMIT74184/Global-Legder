@@ -8,6 +8,7 @@ import Gallery from './Gallery.astro';
 import Note from './Note.astro';
 import YouTube from './YouTube.astro';
 import { formatText, safeHref, type LexNode } from '../lib/lexical';
+import { photoCredit } from '../lib/articles';
 
 interface Props {
   nodes: LexNode[];
@@ -76,12 +77,19 @@ const pathOf = (text: unknown) =>
       case 'horizontalrule':
         return <hr />;
       // Tables (the CMS's table feature). Scrolls sideways on narrow screens instead of squashing.
-      case 'table':
+      case 'table': {
+        // A first row made only of header cells (Markdown's header row) becomes <thead>.
+        const first = kids[0];
+        const hasHead = !!first?.children?.length && first.children.every((c) => Number(c.headerState ?? 0) > 0);
         return (
-          <div class="overflow-x-auto">
-            <table><tbody><Astro.self nodes={kids} /></tbody></table>
+          <div class="table-wrap">
+            <table>
+              {hasHead && <thead><Astro.self nodes={[first]} /></thead>}
+              <tbody><Astro.self nodes={hasHead ? kids.slice(1) : kids} /></tbody>
+            </table>
           </div>
         );
+      }
       case 'tablerow':
         return <tr><Astro.self nodes={kids} /></tr>;
       case 'tablecell': {
@@ -93,11 +101,18 @@ const pathOf = (text: unknown) =>
       }
       case 'upload': {
         const url = mediaUrl(n.value);
+        const credit = photoCredit(n.value);
+        const source = safeHref(n.value?.sourceUrl);
         return url && n.value?.mimeType?.startsWith('image/') ? (
           <div class="bleed bleed-img">
             <figure class="wide-img">
               <img src={url} alt={n.value.alt ?? ''} loading="lazy" decoding="async" class="rounded-lg" />
-              {n.value.alt && <figcaption>{n.value.alt}</figcaption>}
+              {(n.value.alt || credit) && (
+                <figcaption>
+                  {n.value.alt}
+                  {credit && <span class="photo-credit-inline">{source ? <a href={source} rel="noopener noreferrer">{credit}</a> : credit}</span>}
+                </figcaption>
+              )}
             </figure>
           </div>
         ) : null;
