@@ -386,6 +386,7 @@ export interface PayloadMcpApiKey {
      * Upload an image to the site from a public link. Only for images the user supplied or that are openly licensed. Returns a media id: use it as heroImageId, or put {{image <id>}} on its own line in the Markdown body.
      */
     uploadImage?: boolean | null;
+    uploadCsv?: boolean | null;
   };
   'payload-mcp-prompt'?: {
     /**
@@ -657,6 +658,7 @@ export interface PayloadMcpApiKeysSelect<T extends boolean = true> {
         createDraft?: T;
         updateDraft?: T;
         uploadImage?: T;
+        uploadCsv?: T;
       };
   'payload-mcp-prompt'?:
     | T
