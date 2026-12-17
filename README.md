@@ -86,7 +86,7 @@ pnpm dev       # the site on http://localhost:4321, admin at http://localhost:43
   3. Connect Claude Code (once, from any folder):
      `claude mcp add --transport http --scope user ledger https://<site>/cms-api/mcp --header "Authorization: Bearer <key>"`
      In claude.ai: Settings → Connectors → Add custom connector, same URL, the key under Request headers.
-  4. Ask, e.g. "Draft a case study on X using these figures: …", or run the `/mcp__ledger__write_piece` prompt. Tools: `list_pieces`, `get_piece`, `create_draft`, `update_draft`, `upload_image`. Drafts by an author account go through the review like any author's; drafts by your own account wait for you to publish.
+  4. Ask, e.g. "Draft a case study on X using these figures: …", or run the `/mcp__ledger__write_piece` prompt. Tools: `list_pieces`, `get_piece`, `create_draft`, `update_draft`, `upload_image`, `upload_csv`. Claude adds charts, timelines, maps and sticky notes itself: it uploads a chart's data with `upload_csv`, then writes the block in the Markdown body as a fenced block (```` ```barChart ````, `lineChart`, `timeline`, `map` or `note`) holding the block's fields as JSON (`cms/src/mcpBlocks.ts`). They come out as the same blocks the editor makes. Drafts by an author account go through the review like any author's; drafts by your own account wait for you to publish.
 - **Changing collections or fields**: in dev Payload updates the local database by itself, but production only changes through migrations. Run `pnpm --dir cms payload migrate:create <name>` and commit the file; Vercel applies it on the next CMS deploy.
 
 ## Version 1.0 — complete (29 Oct 2026)

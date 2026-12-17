@@ -7,6 +7,7 @@ import { convertLexicalToMarkdown, convertMarkdownToLexical, editorConfigFactory
 import { z } from 'zod'
 
 import { isAdmin, isAdminField } from './access'
+import { BLOCK_GUIDE, blockFields, blockNode, checkBlocks, csvToolParameters, csvUpload, extractBlocks, type ParsedBlock } from './mcpBlocks'
 import { TOPIC_OPTIONS, TYPE_OPTIONS } from './taxonomy'
 
 // Claude (Claude Code, Claude Desktop, claude.ai) connects here over MCP at /cms-api/mcp with an API
@@ -26,10 +27,13 @@ Images
 
 Format
 5. The body is Markdown. Use ## and ### headings (the title is a separate field), short paragraphs, lists and links. Footnotes: put [^1] after the claim and a line "[^1]: What the source says. https://source.url" anywhere in the Markdown.
-6. When editing a piece, keep every {{keep …}} line where it should stay: each stands for a chart, map, image or other block that Markdown cannot show. Delete the line only to remove that block. Add an uploaded image to the body with a line {{image <media id>}}.
+6. When editing a piece, keep every {{keep …}} line where it should stay: each stands for a chart, map, image or other block already in the piece (get_piece lists what each one holds under "blocks"). Delete the line only to remove that block; to change a chart, timeline, map or note, replace its line with a new fenced block. Add an uploaded image to the body with a line {{image <media id>}}.
+7. Add charts, timelines and maps where they help the reader. A chart's data must come from the piece's cited sources: upload it with upload_csv, then put the block in the body as described below.
 
 Publishing
-7. You save drafts only; you cannot publish. When a draft is ready, give the user its admin link so they can review and publish it.`
+8. You save drafts only; you cannot publish. When a draft is ready, give the user its admin link so they can review and publish it.
+
+${BLOCK_GUIDE}`
 
 type Tool = NonNullable<NonNullable<MCPPluginConfig['mcp']>['tools']>[number]
 type Node = { type: string; children?: Node[]; text?: string; [key: string]: unknown }
@@ -106,6 +110,21 @@ export function bodyToMarkdown(req: PayloadRequest, body: Body | null | undefine
 
 const keepKey = (n: Node) => String((n.fields as { id?: string } | undefined)?.id ?? n.id ?? '')
 
+// What each {{keep}} block holds, in the fenced-block shape, so a chart can be rewritten with changes.
+function listBlocks(body: Body | null | undefined) {
+  const out: { keep: string; blockType: string; fields: Record<string, unknown> }[] = []
+  const walk = (n: Node) => {
+    if (n.type === 'block') {
+      const f = (n.fields ?? {}) as Record<string, unknown>
+      const { blockType, ...rest } = blockFields(f)
+      out.push({ keep: keepKey(n), blockType: String(blockType ?? ''), fields: rest })
+    }
+    n.children?.forEach(walk)
+  }
+  if (body?.root) walk(body.root)
+  return out
+}
+
 const paragraph = (text: string): Node => ({
   type: 'paragraph',
   format: '',
@@ -121,14 +140,18 @@ const paragraph = (text: string): Node => ({
 const FOOTNOTE_DEF = /^\[\^([^\]\s]+)\]:[ \t]*(.+)$/gm
 const FOOTNOTE_REF = /\[\^([^\]\s]+)\]/g
 const URL_AT_END = /\s*<?(https?:\/\/[^\s>]+)>?\s*$/
-const PLACEHOLDER = /^\{\{\s*(keep|image)\s+([\w-]+)[^}]*\}\}$/
+const PLACEHOLDER = /^\{\{\s*(keep|image|block)\s+([\w-]+)[^}]*\}\}$/
 
 export function markdownToBody(req: PayloadRequest, markdown: string, previous?: Body | null) {
   const warnings: string[] = []
 
+  // Fenced chart, timeline, map and note blocks (src/mcpBlocks.ts) become {{block n}} lines first.
+  const fenced = extractBlocks(markdown)
+  if (fenced.errors.length) throw new Error(`Nothing was saved. Fix these blocks:\n${fenced.errors.join('\n')}`)
+
   // Footnote definitions: "[^key]: note text https://url"
   const notes = new Map<string, { note: string; url?: string }>()
-  const md = markdown.replace(FOOTNOTE_DEF, (_, key: string, rest: string) => {
+  const md = fenced.markdown.replace(FOOTNOTE_DEF, (_, key: string, rest: string) => {
     const m = rest.match(URL_AT_END)
     const url = m?.[1]
     const note = (m ? rest.slice(0, m.index) : rest).trim() || url || ''
@@ -153,11 +176,21 @@ export function markdownToBody(req: PayloadRequest, markdown: string, previous?:
 
   const used = new Set<string>()
   const images: number[] = []
+  const blocks: ParsedBlock[] = []
   visit(body.root, (children) =>
     children.flatMap((n): Node[] => {
-      // A paragraph that is only a {{keep id}} or {{image id}} line.
+      // A paragraph that is only a {{keep id}}, {{image id}} or {{block n}} line.
       if (n.type === 'paragraph' && n.children?.length === 1 && n.children[0].type === 'text') {
         const m = n.children[0].text?.trim().match(PLACEHOLDER)
+        if (m?.[1] === 'block') {
+          const block = fenced.blocks.get(m[2])
+          if (!block) {
+            warnings.push(`{{block ${m[2]}}} is not a block written in this Markdown; the line was dropped. Write blocks as fenced \`\`\`barChart (etc.) blocks.`)
+            return []
+          }
+          blocks.push(block)
+          return [blockNode(block) as unknown as Node]
+        }
         if (m?.[1] === 'keep') {
           const node = kept.get(m[2])
           if (node) return [node]
@@ -196,7 +229,15 @@ export function markdownToBody(req: PayloadRequest, markdown: string, previous?:
     }),
   )
   for (const key of notes.keys()) if (!used.has(key)) warnings.push(`Footnote [^${key}] is defined but never cited in the text.`)
-  return { body, warnings, images }
+  if (blocks.length < fenced.blocks.size) warnings.push('A fenced block sat inside a list, quote or table and was dropped. Put each block on its own, between paragraphs.')
+  return { body, warnings, images, blocks }
+}
+
+// Chart blocks must name an uploaded CSV and real columns; a mistake stops the save.
+async function checkChartBlocks(req: PayloadRequest, blocks: ParsedBlock[]) {
+  const { errors, warnings } = await checkBlocks(req, blocks)
+  if (errors.length) throw new Error(`Nothing was saved. Fix these charts:\n${errors.join('\n')}`)
+  return warnings
 }
 
 // Image ids must exist: a draft skips validation, so a wrong id would otherwise fail in the database.
@@ -227,7 +268,10 @@ const references = (refs: Reference[]) => refs.map((r) => ({ ...r, accessed: r.a
 const pieceFields = {
   title: z.string().min(1).max(200),
   description: z.string().min(1).max(400).describe('One or two sentences on what the piece finds. Shown on cards and in search results.'),
-  markdown: z.string().min(1).describe('The body in Markdown, with [^n] footnotes. Do not repeat the title as a heading.'),
+  markdown: z
+    .string()
+    .min(1)
+    .describe('The body in Markdown, with [^n] footnotes and fenced ```barChart, ```lineChart, ```timeline, ```map or ```note blocks (fields as JSON). Do not repeat the title as a heading.'),
   topic,
   type: type.default('research'),
   tags: z.array(z.string()).max(12).optional(),
@@ -319,6 +363,7 @@ const getPiece: Tool = {
         (doc.review ?? {}) as { note?: string; aiSummary?: string; aiIssues?: string },
       ),
       markdown: bodyToMarkdown(req, doc.body as Body),
+      blocks: listBlocks(doc.body as Body),
     })
   },
 }
@@ -330,8 +375,9 @@ const createDraft: Tool = {
   handler: async (args, req) => {
     const user = writer(req)
     const a = args as z.infer<z.ZodObject<typeof pieceFields>> & { locale: 'en' | 'hi' }
-    const { body, warnings, images } = markdownToBody(req, a.markdown)
+    const { body, warnings, images, blocks } = markdownToBody(req, a.markdown)
     await checkImages(req, [a.heroImageId, ...images])
+    warnings.push(...(await checkChartBlocks(req, blocks)))
     const doc = await req.payload.create({
       collection: 'articles',
       locale: a.locale,
@@ -393,13 +439,16 @@ const updateDraft: Tool = {
     if (a.addUpdate) data.updates = [...((current.updates as unknown[]) ?? []), { date: today(), note: a.addUpdate }]
     let warnings: string[] = []
     const images: number[] = []
+    let blocks: ParsedBlock[] = []
     if (typeof a.markdown === 'string') {
       const out = markdownToBody(req, a.markdown, current.body as Body)
       data.body = out.body
       warnings = out.warnings
       images.push(...out.images)
+      blocks = out.blocks
     }
     await checkImages(req, [a.heroImageId as number | undefined, ...images])
+    warnings.push(...(await checkChartBlocks(req, blocks)))
     const doc = await req.payload.update({
       collection: 'articles',
       id: a.id,
@@ -482,6 +531,21 @@ const uploadImage: Tool = {
   },
 }
 
+// --- Chart data -------------------------------------------------------------------------------------
+
+const uploadCsv: Tool = {
+  name: 'upload_csv',
+  description:
+    'Upload the data behind a bar or line chart as CSV text. Use only figures from the piece\'s cited sources. Returns a media id and the column names: put the id in a ```barChart or ```lineChart block as "csv", and use the column names as "x" and "y".',
+  parameters: csvToolParameters,
+  handler: async (args, req) => {
+    const user = writer(req)
+    const { data, file, summary } = csvUpload(args as Parameters<typeof csvUpload>[0])
+    const doc = await req.payload.create({ collection: 'media', overrideAccess: false, user, req, data, file })
+    return reply({ id: doc.id, filename: doc.filename, ...summary })
+  },
+}
+
 // --- Plugin -----------------------------------------------------------------------------------------
 
 // Keys are made and seen only by admins. An admin can bind a key to another account, for example an
@@ -512,7 +576,7 @@ export const ledgerMCP = mcpPlugin({
       serverInfo: { name: 'The Global Ledger', version: '1.0.0' },
       instructions: RULES,
     },
-    tools: [listPieces, getPiece, createDraft, updateDraft, uploadImage],
+    tools: [listPieces, getPiece, createDraft, updateDraft, uploadImage, uploadCsv],
     prompts: [
       {
         name: 'write_piece',
@@ -532,7 +596,7 @@ export const ledgerMCP = mcpPlugin({
                   type: 'text',
                   text: `${RULES}\n\nBrief: ${brief}\n\n${
                     sources ? `My sources and data (build on these first):\n${sources}` : 'I have not given sources: use open, public sources only, and cite each one.'
-                  }\n\nCheck list_pieces for what the site already covers, research, then save the piece with create_draft and give me the admin link and a list of anything you could not source.`,
+                  }\n\nCheck list_pieces for what the site already covers, research, upload the data for any charts with upload_csv, then save the piece with create_draft (charts, timelines and maps as fenced blocks) and give me the admin link and a list of anything you could not source.`,
                 },
               },
             ],
