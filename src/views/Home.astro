@@ -11,19 +11,31 @@ import { langOf, localPath, t, topicInfo, typeInfo } from '../lib/i18n';
 const lang = langOf(Astro);
 const tr = t(lang);
 const articles = await getPublished(lang);
-const jsonld = {
-  '@context': 'https://schema.org',
-  '@type': 'WebSite',
-  name: SITE.name,
-  url: new URL(localPath(lang, '/'), Astro.site).href,
-  inLanguage: lang,
-  description: tr.description,
-  potentialAction: {
-    '@type': 'SearchAction',
-    target: `${new URL(localPath(lang, '/search/'), Astro.site).href}?q={query}`,
-    'query-input': 'required name=query',
+const jsonld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE.name,
+    url: new URL(localPath(lang, '/'), Astro.site).href,
+    inLanguage: lang,
+    description: tr.description,
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${new URL(localPath(lang, '/search/'), Astro.site).href}?q={query}`,
+      'query-input': 'required name=query',
+    },
   },
-};
+  // Who publishes the site: name and logo for Google's knowledge panel and article results.
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: SITE.name,
+    url: new URL('/', Astro.site).href,
+    logo: new URL('/logo.png', Astro.site).href,
+    description: SITE.description,
+    ...([SITE.youtube, SITE.github].filter(Boolean).length ? { sameAs: [SITE.youtube, SITE.github].filter(Boolean) } : {}),
+  },
+];
 const latest = articles.slice(0, 6);
 const tilts = [-0.6, 0.5, -0.3, 0.7, -0.5];
 ---

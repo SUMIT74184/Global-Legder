@@ -16,6 +16,26 @@ export interface Media {
   credit?: string | null;
   license?: string | null;
   sourceUrl?: string | null;
+  width?: number | null;
+  height?: number | null;
+  sizes?: { card?: { url?: string | null; width?: number | null; height?: number | null } | null } | null;
+}
+
+// What an <img> needs from an uploaded picture: its size (so the page doesn't jump while it loads)
+// and the 800px copy the CMS makes of every upload, so phones don't download the full image.
+export interface Img {
+  src: string;
+  srcset?: string;
+  width?: number;
+  height?: number;
+}
+
+export function imageOf(m: unknown): Img | undefined {
+  if (!m || typeof m !== 'object' || !(m as Media).url) return undefined;
+  const { url, width, height, sizes } = m as Media;
+  const card = sizes?.card;
+  const srcset = card?.url && card.width && width && card.width < width ? `${card.url} ${card.width}w, ${url} ${width}w` : undefined;
+  return { src: url, srcset, width: width ?? undefined, height: height ?? undefined };
 }
 
 // "Photo: Jane Doe / Wikimedia Commons · CC BY 4.0", shown under a picture; empty when nothing is recorded.
@@ -37,6 +57,9 @@ export interface ArticleDoc {
   body?: LexicalRoot | null;
   references?: { id: string; title: string; publisher?: string | null; url: string; archived?: string | null; accessed?: string | null }[] | null;
   updates?: { date: string; note: string }[] | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  previousSlugs?: string[] | null;
 }
 
 export interface Article {
@@ -51,12 +74,16 @@ export interface Article {
     pubDate: Date;
     updated?: Date;
     hero?: string;
+    heroImg?: Img;
     heroAlt: string;
     heroCredit: string;
     heroSource?: string;
     featured: boolean;
     references: { id: string; title: string; publisher?: string; url: string; archived?: string; accessed?: Date }[];
     updates: { date: Date; note: string }[];
+    // For search results and link previews; empty: the title and description are used.
+    seoTitle?: string;
+    seoDescription?: string;
   };
   body: LexicalRoot | null;
   headings: Heading[];
@@ -83,6 +110,7 @@ export function toArticle(doc: ArticleDoc, lang: Lang = 'en', translations: Lang
       pubDate: new Date(doc.pubDate),
       updated: doc.updated ? new Date(doc.updated) : undefined,
       hero: hero?.url,
+      heroImg: imageOf(hero),
       heroAlt: hero?.alt ?? '',
       heroCredit: photoCredit(hero),
       heroSource: hero?.sourceUrl ?? undefined,
@@ -96,6 +124,8 @@ export function toArticle(doc: ArticleDoc, lang: Lang = 'en', translations: Lang
         accessed: r.accessed ? new Date(r.accessed) : undefined,
       })),
       updates: (doc.updates ?? []).map((u) => ({ date: new Date(u.date), note: u.note })),
+      seoTitle: doc.seoTitle?.trim() || undefined,
+      seoDescription: doc.seoDescription?.trim() || undefined,
     },
     body,
     headings: indexHeadings(body),

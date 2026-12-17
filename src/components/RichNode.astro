@@ -8,7 +8,7 @@ import Gallery from './Gallery.astro';
 import Note from './Note.astro';
 import YouTube from './YouTube.astro';
 import { formatText, safeHref, type LexNode } from '../lib/lexical';
-import { photoCredit } from '../lib/articles';
+import { photoCredit, imageOf } from '../lib/articles';
 
 interface Props {
   nodes: LexNode[];
@@ -101,12 +101,13 @@ const pathOf = (text: unknown) =>
       }
       case 'upload': {
         const url = mediaUrl(n.value);
+        const img = imageOf(n.value);
         const credit = photoCredit(n.value);
         const source = safeHref(n.value?.sourceUrl);
         return url && n.value?.mimeType?.startsWith('image/') ? (
           <div class="bleed bleed-img">
             <figure class="wide-img">
-              <img src={url} alt={n.value.alt ?? ''} loading="lazy" decoding="async" class="rounded-lg" />
+              <img src={url} srcset={img?.srcset} sizes={img?.srcset ? '100vw' : undefined} width={img?.width} height={img?.height} alt={n.value.alt ?? ''} loading="lazy" decoding="async" class="rounded-lg" />
               {(n.value.alt || credit) && (
                 <figcaption>
                   {n.value.alt}
@@ -147,6 +148,7 @@ const pathOf = (text: unknown) =>
           const images = (f.images ?? [])
             .map((i: any) => ({
               url: mediaUrl(i.image) ?? (/^https:\/\//i.test(i.url ?? '') ? i.url : undefined),
+              srcset: imageOf(i.image)?.srcset,
               alt: i.image?.alt ?? i.caption ?? '',
               caption: i.caption ?? undefined,
               credit: i.credit ?? undefined,

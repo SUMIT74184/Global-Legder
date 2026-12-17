@@ -4,7 +4,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ArticleGrid from '../components/ArticleGrid.astro';
 import { getPublished } from '../lib/articles';
-import { TOPIC_KEYS, TYPE_KEYS, type ContentType, type Topic } from '../lib/site';
+import { SITE, TOPIC_KEYS, TYPE_KEYS, type ContentType, type Topic } from '../lib/site';
 import { langOf, localPath, t, topicInfo, typeInfo } from '../lib/i18n';
 
 interface Props {
@@ -24,9 +24,34 @@ const head = type
     : { kicker: tr.list.archive, title: tr.list.everything, blurb: tr.list.everythingBlurb };
 const path = Astro.url.pathname;
 const everything = localPath(lang, '/articles/');
+const abs = (p: string) => new URL(p, Astro.site).href;
+// A list of pieces, with Home › This page breadcrumbs for search results.
+const jsonld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: head.title,
+    description: head.blurb,
+    url: abs(path),
+    inLanguage: lang,
+    isPartOf: { '@type': 'WebSite', name: SITE.name, url: abs(localPath(lang, '/')) },
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: articles.slice(0, 50).map((a, i) => ({ '@type': 'ListItem', position: i + 1, url: abs(localPath(lang, `/articles/${a.id}/`)), name: a.data.title })),
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: SITE.name, item: abs(localPath(lang, '/')) },
+      { '@type': 'ListItem', position: 2, name: head.title, item: abs(path) },
+    ],
+  },
+];
 ---
 
-<BaseLayout title={head.title} description={head.blurb}>
+<BaseLayout title={head.title} description={head.blurb} jsonld={jsonld}>
   <section class="mx-auto max-w-6xl px-4 pt-12 sm:px-6">
     <p class="font-hand text-lg text-clay-d">{head.kicker}</p>
     <h1 class="font-serif text-4xl font-semibold text-ink sm:text-5xl">{head.title}</h1>

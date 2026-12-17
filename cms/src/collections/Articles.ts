@@ -20,7 +20,7 @@ import {
 import { emailHTML, sendEmail, siteURL, userEmail } from '../notify'
 import { rebuildSite } from '../rebuild'
 import { INTERNAL, REVIEW_STATES, checkSubmission, runAfterResponse, type ReviewState } from '../review'
-import { TOPIC_OPTIONS, TYPE_OPTIONS, slugify } from '../taxonomy'
+import { TOPIC_OPTIONS, TYPE_OPTIONS, slugFromTitle, slugify } from '../taxonomy'
 
 // Research articles, case studies and financial reports. Field names match what the Astro site
 // expects in src/lib/articles.ts. Title, description, body and update notes have an English and a
@@ -48,6 +48,22 @@ const rebuildAfterDelete: CollectionAfterDeleteHook = async ({ doc, req }) => {
 // Pieces by outside authors are reviewed before they go live (the flow is drawn in src/review.ts).
 type U = { id: number; role?: string; name?: string } | null | undefined
 const OPEN: ReviewState[] = ['draft', 'checking', 'changes', 'review', 'rejected']
+
+// When a live piece is published under a new slug, its old address goes into previousSlugs, and
+// the site sends readers and search engines from there to the new one (astro.config.mjs).
+const keepOldSlug: CollectionBeforeChangeHook = async ({ data, operation, req, originalDoc }) => {
+  if (operation !== 'update' || data._status !== 'published' || !originalDoc?.id || !data.slug) return data
+  try {
+    // With drafts on, the main document is the published version; originalDoc may be a newer draft.
+    const live = await req.payload.findByID({ collection: 'articles', id: originalDoc.id, draft: false, depth: 0, overrideAccess: true, req })
+    if (live?._status !== 'published' || !live.slug || live.slug === data.slug) return data
+    const old: string[] = data.previousSlugs ?? live.previousSlugs ?? []
+    data.previousSlugs = [...new Set([...old, live.slug])].filter((s) => s !== data.slug)
+  } catch (err) {
+    req.payload.logger.error({ err }, 'Could not record the previous slug')
+  }
+  return data
+}
 
 const reviewBeforeChange: CollectionBeforeChangeHook = ({ data, operation, req, originalDoc, context }) => {
   const user = req.user as U
@@ -146,7 +162,7 @@ export const Articles: CollectionConfig = {
     delete: adminOrOwnDraft,
   },
   hooks: {
-    beforeChange: [reviewBeforeChange],
+    beforeChange: [reviewBeforeChange, keepOldSlug],
     afterChange: [reviewAfterChange, triggerRebuild],
     afterDelete: [rebuildAfterDelete],
   },
@@ -163,7 +179,7 @@ export const Articles: CollectionConfig = {
               type: 'textarea',
               required: true,
               localized: true,
-              admin: { description: 'One or two sentences on what the piece finds. Used on cards and in search results.' },
+              admin: { description: 'One or two sentences on what the piece finds. Shown under the title and on cards. For Google, see the Search & sharing tab.' },
             },
             { name: 'hero', label: 'Hero image', type: 'upload', relationTo: 'media' },
             {
@@ -217,6 +233,35 @@ export const Articles: CollectionConfig = {
             },
           ],
         },
+        {
+          label: 'Search & sharing',
+          description:
+            'What Google and social posts show. Both are optional: left empty, the title and description are used, shortened to fit.',
+          fields: [
+            {
+              name: 'seoTitle',
+              label: 'Search title',
+              type: 'text',
+              localized: true,
+              maxLength: 70,
+              admin: {
+                description: 'Up to about 60 characters, the words people would search for first. e.g. "India\'s forex reserves in 2025: fall and rebound"',
+                components: { afterInput: ['/components/admin/CharCount#CharCount'] },
+              },
+            },
+            {
+              name: 'seoDescription',
+              label: 'Search description',
+              type: 'textarea',
+              localized: true,
+              maxLength: 200,
+              admin: {
+                description: 'About 120–160 characters: what the reader will learn. Google shows roughly the first 155.',
+                components: { afterInput: ['/components/admin/CharCount#CharCount'] },
+              },
+            },
+          ],
+        },
       ],
     },
     {
@@ -224,15 +269,30 @@ export const Articles: CollectionConfig = {
       type: 'text',
       unique: true,
       index: true,
-      admin: { position: 'sidebar', description: 'URL: /articles/<slug>/. Filled from the title if left empty.' },
+      admin: {
+        position: 'sidebar',
+        description:
+          'URL: /articles/<slug>/. Left empty, it is made from the title\'s first few key words. Changing it on a live piece keeps the old address working (it redirects).',
+      },
       hooks: {
         // A Hindi-only title has no Latin letters to make a slug from; then a short code is used.
         beforeValidate: [
           ({ value, data }) => {
-            const from = value || data?.title
-            return from ? slugify(from) || `piece-${Date.now().toString(36)}` : value
+            if (value) return slugify(value) || value
+            return data?.title ? slugFromTitle(data.title) || `piece-${Date.now().toString(36)}` : value
           },
         ],
+      },
+    },
+    {
+      name: 'previousSlugs',
+      label: 'Old addresses',
+      type: 'text',
+      hasMany: true,
+      access: { update: isStaffField },
+      admin: {
+        position: 'sidebar',
+        description: 'Earlier slugs of this piece. They redirect to the current one. Filled in when the slug of a live piece changes.',
       },
     },
     { name: 'type', type: 'select', required: true, defaultValue: 'research', options: TYPE_OPTIONS, admin: { position: 'sidebar' } },

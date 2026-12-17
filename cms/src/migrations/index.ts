@@ -3,6 +3,7 @@ import * as migration_20261104_180749_author_review from './20261104_180749_auth
 import * as migration_20261122_063021_newsletter from './20261122_063021_newsletter';
 import * as migration_20261210_080200_mcp from './20261210_080200_mcp';
 import * as migration_20261217_120000_mcp_upload_csv from './20261217_120000_mcp_upload_csv';
+import * as migration_20261217_170000_seo_fields from './20261217_170000_seo_fields';
 
 export const migrations = [
   {
@@ -29,5 +30,10 @@ export const migrations = [
     up: migration_20261217_120000_mcp_upload_csv.up,
     down: migration_20261217_120000_mcp_upload_csv.down,
     name: '20261217_120000_mcp_upload_csv',
+  },
+  {
+    up: migration_20261217_170000_seo_fields.up,
+    down: migration_20261217_170000_seo_fields.down,
+    name: '20261217_170000_seo_fields',
   },
 ];

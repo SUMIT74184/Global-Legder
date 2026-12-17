@@ -156,7 +156,7 @@ export interface Article {
   id: number;
   title: string;
   /**
-   * One or two sentences on what the piece finds. Used on cards and in search results.
+   * One or two sentences on what the piece finds. Shown under the title and on cards. For Google, see the Search & sharing tab.
    */
   description: string;
   hero?: (number | null) | Media;
@@ -196,9 +196,21 @@ export interface Article {
       }[]
     | null;
   /**
-   * URL: /articles/<slug>/. Filled from the title if left empty.
+   * Up to about 60 characters, the words people would search for first. e.g. "India's forex reserves in 2025: fall and rebound"
+   */
+  seoTitle?: string | null;
+  /**
+   * About 120–160 characters: what the reader will learn. Google shows roughly the first 155.
+   */
+  seoDescription?: string | null;
+  /**
+   * URL: /articles/<slug>/. Left empty, it is made from the title's first few key words. Changing it on a live piece keeps the old address working (it redirects).
    */
   slug?: string | null;
+  /**
+   * Earlier slugs of this piece. They redirect to the current one. Filled in when the slug of a live piece changes.
+   */
+  previousSlugs?: string[] | null;
   type: 'research' | 'case-study' | 'report';
   topic: 'geopolitics' | 'finance' | 'war-military' | 'sports' | 'tech';
   tags?: string[] | null;
@@ -386,6 +398,9 @@ export interface PayloadMcpApiKey {
      * Upload an image to the site from a public link. Only for images the user supplied or that are openly licensed. Returns a media id: use it as heroImageId, or put {{image <id>}} on its own line in the Markdown body.
      */
     uploadImage?: boolean | null;
+    /**
+     * Upload the data behind a bar or line chart as CSV text. Use only figures from the piece's cited sources. Returns a media id and the column names: put the id in a ```barChart or ```lineChart block as "csv", and use the column names as "x" and "y".
+     */
     uploadCsv?: boolean | null;
   };
   'payload-mcp-prompt'?: {
@@ -524,7 +539,10 @@ export interface ArticlesSelect<T extends boolean = true> {
         note?: T;
         id?: T;
       };
+  seoTitle?: T;
+  seoDescription?: T;
   slug?: T;
+  previousSlugs?: T;
   type?: T;
   topic?: T;
   tags?: T;

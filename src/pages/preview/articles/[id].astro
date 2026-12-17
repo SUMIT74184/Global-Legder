@@ -1,12 +1,12 @@
 ---
 import ArticleView from '../../../views/Article.astro';
 import { getPublished } from '../../../lib/articles';
-import { getDraft } from '../../../lib/preview';
+import { getDraft, previewUnavailable } from '../../../lib/preview';
 
 export const prerender = false;
 
 const article = await getDraft(Astro.params.id, 'en', Astro.cookies);
-if (!article) return new Response('Sign in to the admin panel to preview drafts.', { status: 404 });
+if (!article) return previewUnavailable(Astro.site, Astro.url.pathname);
 Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 

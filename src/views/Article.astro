@@ -37,32 +37,56 @@ const other = lang === 'hi' ? 'en' : 'hi';
 // The Hindi page of an untranslated piece shows the English text with a note.
 const untranslated = lang === 'hi' && article.lang === 'en';
 const hasOther = article.translations.includes(other);
-const author = (await getProfile(lang)).name || SITE.author;
+const profile = await getProfile(lang);
+const author = profile.name || SITE.author;
+const abs = (path: string) => new URL(path, Astro.site).href;
 // "On this page" needs at least two headings.
 const hasToc = article.headings.filter((h) => h.depth <= 3).length > 1;
 const ogImage = `/og/${lang === 'hi' && article.lang === 'hi' ? 'hi/' : ''}${article.id}.png`;
 
-const jsonld = {
-  '@context': 'https://schema.org',
-  '@type': d.type === 'report' ? 'Report' : 'Article',
-  headline: d.title,
-  description: d.description,
-  inLanguage: article.lang,
-  datePublished: d.pubDate.toISOString(),
-  ...(d.updated ? { dateModified: d.updated.toISOString() } : {}),
-  image: [new URL(ogImage, Astro.site).href, ...(d.hero ? [new URL(d.hero, Astro.site).href] : [])],
-  author: { '@type': 'Person', name: author, url: new URL(localPath(lang, '/profile/'), Astro.site).href },
-  publisher: { '@type': 'Organization', name: SITE.name, url: new URL('/', Astro.site).href },
-  mainEntityOfPage: new URL(self, Astro.site).href,
-  articleSection: tp.label,
-  keywords: d.tags.join(', '),
-  ...(d.references.length ? { citation: d.references.map((r) => ({ '@type': 'CreativeWork', name: r.title, url: r.url })) } : {}),
-};
+// What search results show: the search title and description when set, else the piece's own.
+const searchTitle = d.seoTitle || d.title;
+const searchDescription = d.seoDescription || d.description;
+const sameAs = profile.links.map((l) => l.url).filter((u) => /^https?:/.test(u));
+const jsonld = [
+  {
+    '@context': 'https://schema.org',
+    '@type': d.type === 'report' ? 'Report' : 'Article',
+    headline: searchTitle,
+    ...(d.seoTitle && d.seoTitle !== d.title ? { alternativeHeadline: d.title } : {}),
+    description: searchDescription,
+    inLanguage: article.lang,
+    datePublished: d.pubDate.toISOString(),
+    dateModified: (d.updated ?? d.pubDate).toISOString(),
+    image: [abs(ogImage), ...(d.hero ? [abs(d.hero)] : [])],
+    author: { '@type': 'Person', name: author, url: abs(localPath(lang, '/profile/')), ...(sameAs.length ? { sameAs } : {}) },
+    publisher: {
+      '@type': 'Organization',
+      name: SITE.name,
+      url: abs('/'),
+      logo: { '@type': 'ImageObject', url: abs('/logo.png'), width: 512, height: 512 },
+    },
+    mainEntityOfPage: abs(self),
+    articleSection: tp.label,
+    keywords: d.tags.join(', '),
+    ...(d.references.length ? { citation: d.references.map((r) => ({ '@type': 'CreativeWork', name: r.title, url: r.url })) } : {}),
+  },
+  // Home › Topic › Piece, shown by Google in place of the bare URL.
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: SITE.name, item: abs(localPath(lang, '/')) },
+      { '@type': 'ListItem', position: 2, name: tp.label, item: abs(tp.href) },
+      { '@type': 'ListItem', position: 3, name: d.title, item: abs(self) },
+    ],
+  },
+];
 ---
 
 <BaseLayout
-  title={d.title}
-  description={d.description}
+  title={searchTitle}
+  description={searchDescription}
   image={preview ? undefined : ogImage}
   type="article"
   noindex={preview || untranslated}
@@ -126,7 +150,15 @@ const jsonld = {
           <div class="bleed bleed-hero bleed-img">
             <div class="p-2" data-sketch="fill" data-sketch-r="14" data-reveal>
               <div class="kb aspect-[21/9] max-h-[75vh]">
-                <img src={d.hero} alt={d.heroAlt} />
+                <img
+                  src={d.heroImg?.src ?? d.hero}
+                  srcset={d.heroImg?.srcset}
+                  sizes={d.heroImg?.srcset ? '100vw' : undefined}
+                  width={d.heroImg?.width}
+                  height={d.heroImg?.height}
+                  alt={d.heroAlt}
+                  fetchpriority="high"
+                />
               </div>
             </div>
             {d.heroCredit && (

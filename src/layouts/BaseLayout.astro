@@ -7,6 +7,10 @@ import '@fontsource-variable/noto-serif-devanagari';
 import '@fontsource-variable/noto-sans-devanagari';
 import '@fontsource/kalam';
 import '../styles/global.css';
+// The two typefaces of every page's first screen, fetched straight away instead of after the CSS.
+// The other fonts (Devanagari, handwriting) download only when a page uses them.
+import serifFont from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2?url';
+import sansFont from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import { ClientRouter } from 'astro:transitions';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
@@ -37,7 +41,20 @@ const {
   translated = true,
   jsonld,
 } = Astro.props;
-const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.name}: ${tr.tagline}`;
+// Google shows about 60 characters of a title: the site name is added only when it still fits.
+const withName = title && `${title} · ${SITE.name}`;
+const fullTitle = !title ? `${SITE.name}: ${tr.tagline}` : withName && withName.length <= 60 ? withName : title;
+// ...and about 155–160 of a description: longer ones end at a whole word.
+const clip = (s: string, max = 160) => {
+  const text = s.replace(/\s+/g, ' ').trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  return `${cut.slice(0, cut.lastIndexOf(' ') > 80 ? cut.lastIndexOf(' ') : cut.length).replace(/[\s,;:.–—-]+$/, '')}…`;
+};
+const metaDescription = clip(description);
+// Ownership checks for Google Search Console and Bing Webmaster Tools (set on the site project).
+const googleVerification = import.meta.env.GOOGLE_SITE_VERIFICATION;
+const bingVerification = import.meta.env.BING_SITE_VERIFICATION;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL(image, Astro.site);
 const alternates = translated ? LANGS.map((l) => ({ l, href: new URL(switchPath(Astro.url.pathname, l), Astro.site) })) : [];
@@ -49,21 +66,27 @@ const alternates = translated ? LANGS.map((l) => ({ l, href: new URL(switchPath(
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
-    <meta name="description" content={description} />
+    <meta name="description" content={metaDescription} />
+    {googleVerification && <meta name="google-site-verification" content={googleVerification} />}
+    {bingVerification && <meta name="msvalidate.01" content={bingVerification} />}
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
     {alternates.map(({ l, href }) => <link rel="alternate" hreflang={l} href={href} />)}
     {alternates.length > 0 && <link rel="alternate" hreflang="x-default" href={alternates[0].href} />}
+    <link rel="preload" href={serifFont} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={sansFont} as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="alternate" type="application/rss+xml" title={SITE.name} href="/rss.xml" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta property="og:type" content={type} />
     <meta property="og:title" content={fullTitle} />
-    <meta property="og:description" content={description} />
+    <meta property="og:description" content={metaDescription} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:locale" content={lang === 'hi' ? 'hi_IN' : 'en_GB'} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#faf9f5" />
     {jsonld && <script type="application/ld+json" set:html={JSON.stringify(jsonld).replace(/</g, '\\u003c')} />}

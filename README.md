@@ -1,4 +1,4 @@
-dock# The Global Ledger
+# The Global Ledger
 
 ![version](https://img.shields.io/badge/version-1.0.0-b5533c) ![astro](https://img.shields.io/badge/Astro-5-1d1d1d) ![payload](https://img.shields.io/badge/Payload_CMS-3.92-1d1d1d) ![postgres](https://img.shields.io/badge/Postgres-16-336791) ![node](https://img.shields.io/badge/Node-24-417e38)
 
@@ -59,6 +59,7 @@ pnpm dev       # the site on http://localhost:4321, admin at http://localhost:43
 | `.env` | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | The Postgres container |
 | `.env` | `PAYLOAD_URL` | Where the site reaches Payload (server side; `http://localhost:3000`, on Vercel the CMS project's `https://` address) |
 | `.env` | `SITE_URL` | The public address. Empty in dev; on Vercel defaults to the project's `*.vercel.app` address |
+| `.env` | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Optional: the `content` codes Google Search Console and Bing Webmaster Tools give for the "HTML tag" ownership check |
 | `cms/.env` | `DATABASE_URL` | Payload's Postgres connection |
 | `cms/.env` | `PAYLOAD_SECRET` | Signs login tokens (`openssl rand -hex 32`, different per environment) |
 | `cms/.env` | `PAYLOAD_PUBLIC_URL` | The **site's** public address (`http://localhost:4321` in dev, `https://your-domain` in production) |
