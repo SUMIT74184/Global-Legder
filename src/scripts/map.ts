@@ -1,8 +1,9 @@
 // Map blocks ([data-map], see MapBlock.astro). MapLibre and its tiles load only when a map nears
 // the screen. The OpenFreeMap "positron" style is recoloured with the site's palette (and again
 // when the theme changes); routes draw themselves, then the places pop in.
-import type { Map as MlMap, StyleSpecification } from 'maplibre-gl';
+import type { FilterSpecification, LineLayerSpecification, Map as MlMap, StyleSpecification } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import india from '../lib/india-boundary.json';
 
 interface Place {
   name: string;
@@ -89,6 +90,47 @@ function partOf(path: [number, number][], t: number): [number, number][] {
   return out.length > 1 ? out : [pts[0], pts[0]];
 }
 
+// India's boundary as the Survey of India draws it (src/lib/india-boundary.json, built by
+// scripts/india-boundary.mjs). OpenStreetMap tiles draw the Line of Control and the Line of Actual
+// Control as borders and the McMahon Line as disputed; Indian law expects the whole of Jammu & Kashmir,
+// Ladakh and Arunachal Pradesh to be shown as India.
+// So there the tiles' border lines and province names are hidden, and India's official boundary is
+// drawn in their place, in the same style as other borders.
+//
+// The tiles merge every disputed line in a tile into one feature, and `within` only matches a feature
+// wholly inside a shape. So disputed lines are shown only where their feature lies wholly outside the
+// frontier: in a tile that touches it they are all hidden. On world-scale maps, where one tile is a
+// continent, that can hide other countries' disputed lines too; zoomed in, they show as before.
+const WORLD = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+function officialIndia(style: StyleSpecification) {
+  const outside = ['!', ['within', india.region]];
+  const awayFromFrontier = ['within', { type: 'Polygon', coordinates: [WORLD, ...india.frontier] }];
+  let country: LineLayerSpecification | undefined;
+  for (const layer of style.layers) {
+    const sourceLayer = 'source-layer' in layer ? layer['source-layer'] : undefined;
+    if (sourceLayer === 'boundary' || layer.id === 'label_state') {
+      const extra = layer.id === 'boundary_disputed' ? awayFromFrontier : outside;
+      const filtered = layer as { filter?: FilterSpecification };
+      filtered.filter = (filtered.filter ? ['all', filtered.filter, extra] : extra) as unknown as FilterSpecification;
+    }
+    if (layer.id === 'boundary_2' && layer.type === 'line') country = layer;
+  }
+  style.sources['gl-india'] = {
+    type: 'geojson',
+    data: { type: 'Feature', properties: {}, geometry: india.outline } as never,
+    attribution: 'India boundary: Survey of India, via <a href="https://github.com/datameet/maps">DataMeet</a>',
+  };
+  const firstLabel = style.layers.findIndex((l) => l.type === 'symbol');
+  // Named boundary_… so paint() colours it like the other borders.
+  style.layers.splice(firstLabel < 0 ? style.layers.length : firstLabel, 0, {
+    id: 'boundary_india_official',
+    type: 'line',
+    source: 'gl-india',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': country?.paint?.['line-color'] ?? '#999', 'line-width': country?.paint?.['line-width'] ?? 1 },
+  });
+}
+
 const line = (coordinates: [number, number][]) => ({
   type: 'Feature' as const,
   properties: {},
@@ -114,6 +156,7 @@ async function build(el: HTMLElement) {
       layer.layout['text-field'] = ['coalesce', ['get', 'name:en'], ['get', 'name']];
     }
   }
+  officialIndia(style);
 
   el.querySelector('.map-loading')?.remove();
   // One point (or none): show the region around it rather than open water.
