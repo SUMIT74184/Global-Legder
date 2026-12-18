@@ -26,6 +26,7 @@ export interface Media {
 export interface Img {
   src: string;
   srcset?: string;
+  thumb: string; // the 800px copy when there is one, for small pictures like card thumbnails
   width?: number;
   height?: number;
 }
@@ -34,8 +35,9 @@ export function imageOf(m: unknown): Img | undefined {
   if (!m || typeof m !== 'object' || !(m as Media).url) return undefined;
   const { url, width, height, sizes } = m as Media;
   const card = sizes?.card;
-  const srcset = card?.url && card.width && width && card.width < width ? `${card.url} ${card.width}w, ${url} ${width}w` : undefined;
-  return { src: url, srcset, width: width ?? undefined, height: height ?? undefined };
+  const smaller = card?.url && card.width && width && card.width < width ? card.url : undefined;
+  const srcset = smaller ? `${smaller} ${card!.width}w, ${url} ${width}w` : undefined;
+  return { src: url, srcset, thumb: smaller ?? url, width: width ?? undefined, height: height ?? undefined };
 }
 
 // "Photo: Jane Doe / Wikimedia Commons · CC BY 4.0", shown under a picture; empty when nothing is recorded.

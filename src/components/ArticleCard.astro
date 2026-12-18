@@ -8,7 +8,9 @@ interface Props {
 }
 
 const { article, tilt = 0 } = Astro.props;
-const { title, description, topic, type, pubDate, updated } = article.data;
+const { title, description, topic, type, pubDate, updated, heroImg, hero } = article.data;
+// The cover's 800px copy, so a grid of cards doesn't download full-size photos.
+const thumb = heroImg?.thumb ?? hero;
 const lang = langOf(Astro);
 const tr = t(lang);
 const tp = topicInfo(lang, topic);
@@ -22,6 +24,24 @@ const shownInEnglish = lang === 'hi' && article.lang === 'en';
   data-sketch-r="12"
   style={`--tilt:${tilt}deg`}
 >
+  {/* Cover thumbnail. Without a cover (or if it fails to load) the frame shows a topic-coloured
+      grid instead, so every card in a row keeps the same shape. Decorative: the title names the link. */}
+  <span class="card-thumb" style={`--chip:${tp.color}`} aria-hidden="true">
+    {
+      thumb && (
+        <img
+          src={thumb}
+          width={heroImg?.width}
+          height={heroImg?.height}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerpolicy="no-referrer"
+          onerror="this.remove()"
+        />
+      )
+    }
+  </span>
   <span class="flex flex-wrap items-center gap-2">
     <span class="chip" style={`--chip:${tp.color}`}>{tp.label}</span>
     <span class="font-hand text-sm text-mute">{typeInfo(lang, type).label}</span>

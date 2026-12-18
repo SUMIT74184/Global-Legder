@@ -148,6 +148,9 @@ const jsonld = [
       {
         d.hero && (
           <div class="bleed bleed-hero bleed-img">
+            {/* Search results show the cover's 800px copy, not the full-size photo. */}
+            <meta data-pagefind-meta="image[content]" content={d.heroImg?.thumb ?? d.hero} />
+            <meta data-pagefind-meta="image_alt[content]" content={d.heroAlt} />
             <div class="p-2" data-sketch="fill" data-sketch-r="14" data-reveal>
               <div class="kb aspect-[21/9] max-h-[75vh]">
                 <img

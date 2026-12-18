@@ -37,7 +37,7 @@ const dev = import.meta.env.DEV;
     const ui = new window.PagefindUI({
       element: '#search',
       showSubResults: true,
-      showImages: false,
+      showImages: true,
       resetStyles: false,
       translations: { placeholder: el.dataset.placeholder },
     });
@@ -68,6 +68,9 @@ const dev = import.meta.env.DEV;
   }
   .search .pagefind-ui__result-link:hover {
     color: var(--clay-d);
+  }
+  .search .pagefind-ui__result-image {
+    border-radius: 6px;
   }
   .search mark {
     background: var(--clay-l);
