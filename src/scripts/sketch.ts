@@ -2,7 +2,7 @@
 //
 // Every element with [data-sketch] gets an SVG outline traced around its box and pushed in and out
 // by seeded value noise, so it looks drawn by hand. Three outlines with different seeds are stacked
-// and CSS cycles their visibility ("line boil"), which makes the ink shimmer on hover.
+// and CSS can cycle their visibility ("line boil") to make the ink shimmer, on elements with .sk-boil.
 //
 //   data-sketch            outline only
 //   data-sketch="fill"     outline + paper fill + offset shadow (cards, notes, buttons)

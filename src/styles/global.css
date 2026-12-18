@@ -134,15 +134,11 @@ body {
   transition: transform .25s var(--spring);
 }
 
-/* line boil: on hover/focus, or always with .sk-boil */
-.sk-boil .sk-f,
-a[data-sketch]:hover .sk-f,
-button[data-sketch]:hover .sk-f,
-[data-sketch]:focus-visible .sk-f {
-  animation: sk-boil .42s steps(1) infinite;
-}
-.sk-boil .sk-f1, [data-sketch]:hover .sk-f1, [data-sketch]:focus-visible .sk-f1 { animation-delay: -.14s; }
-.sk-boil .sk-f2, [data-sketch]:hover .sk-f2, [data-sketch]:focus-visible .sk-f2 { animation-delay: -.28s; }
+/* Line boil: the outline flickers between its three drawings. Only on elements given .sk-boil;
+   not on hover, where the flicker was distracting (hover effects are on .card and .btn instead). */
+.sk-boil .sk-f { animation: sk-boil .42s steps(1) infinite; }
+.sk-boil .sk-f1 { animation-delay: -.14s; }
+.sk-boil .sk-f2 { animation-delay: -.28s; }
 
 @keyframes sk-boil {
   0% { visibility: visible; }
@@ -212,10 +208,17 @@ html:not(.js) [data-sketch="fill"] { background: var(--card); }
   --tilt: 0deg;
   padding: 1.25rem 1.25rem 1.1rem;
   transform: rotate(var(--tilt));
-  transition: transform .25s var(--spring);
+  transition: transform .3s var(--spring);
 }
-.card:hover { transform: translateY(-4px) rotate(calc(var(--tilt) - .8deg)); }
-.card:hover .sk-shadow { transform: translate(5px, 8px); }
+.card h3 { transition: color .2s; }
+/* Hover: the card straightens and lifts off the page, its shadow grows, the photo zooms a little
+   and the title takes the accent colour. Only on cards that are links, and only with a real
+   pointer, so a tap on a phone doesn't leave a card stuck lifted. */
+@media (hover: hover) {
+  a.card:hover { transform: translateY(-5px) rotate(0deg); }
+  a.card:hover .sk-shadow { transform: translate(5px, 9px); }
+  a.card:hover h3 { color: var(--clay-d); }
+}
 
 /* Cover thumbnail on article cards (ArticleCard.astro). A fixed shape, so cards line up and nothing
    jumps while photos load: wider strip on phones (one card per row, so it doesn't fill the screen),
@@ -245,7 +248,7 @@ html:not(.js) [data-sketch="fill"] { background: var(--card); }
   transition: transform .45s var(--spring);
 }
 /* Only where there's a real pointer: on touch screens a tap would leave the photo zoomed. */
-@media (hover: hover) { .card:hover .card-thumb img { transform: scale(1.04); } }
+@media (hover: hover) { a.card:hover .card-thumb img { transform: scale(1.04); } }
 
 .chip {
   display: inline-block;
