@@ -9,6 +9,7 @@ import Footnotes from '../components/Footnotes.astro';
 import ArticleGrid from '../components/ArticleGrid.astro';
 import RichText from '../components/RichText.astro';
 import SaveButton from '../components/SaveButton.astro';
+import ShareButtons from '../components/ShareButtons.astro';
 import Subscribe from '../components/Subscribe.astro';
 import { related, type Article } from '../lib/articles';
 import { getProfile } from '../lib/profile';
@@ -42,7 +43,9 @@ const author = profile.name || SITE.author;
 const abs = (path: string) => new URL(path, Astro.site).href;
 // "On this page" needs at least two headings.
 const hasToc = article.headings.filter((h) => h.depth <= 3).length > 1;
-const ogImage = `/og/${lang === 'hi' && article.lang === 'hi' ? 'hi/' : ''}${article.id}.png`;
+const ogImage = `/og/${lang === 'hi' && article.lang === 'hi' ? 'hi/' : ''}${article.id}.jpg`;
+// What share buttons send: the piece's own title (not the search title) and its address.
+const shareUrl = abs(self);
 
 // What search results show: the search title and description when set, else the piece's own.
 const searchTitle = d.seoTitle || d.title;
@@ -88,6 +91,7 @@ const jsonld = [
   title={searchTitle}
   description={searchDescription}
   image={preview ? undefined : ogImage}
+  imageAlt={d.title}
   type="article"
   noindex={preview || untranslated}
   translated={!preview && article.translations.includes('hi')}
@@ -142,6 +146,7 @@ const jsonld = [
           {d.updated && <span class="text-ink">{tr.piece.updated} <time datetime={d.updated.toISOString()}>{formatDate(d.updated, lang)}</time></span>}
           <span>{tr.piece.minRead(article.minutesRead)}</span>
           {!preview && <SaveButton docId={article.docId} next={self} />}
+          {!preview && <ShareButtons variant="menu" url={shareUrl} title={d.title} />}
         </div>
       </header>
 
@@ -189,6 +194,7 @@ const jsonld = [
         <Footnotes notes={article.footnotes} />
         <SourceList references={d.references} />
         <Updates updates={d.updates} />
+        {!preview && <ShareButtons variant="row" url={shareUrl} title={d.title} />}
         {!preview && <Subscribe variant="card" />}
 
         <!-- Right margin on wide screens (mirrors the table of contents); below the article otherwise. -->

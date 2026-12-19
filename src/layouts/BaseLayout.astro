@@ -22,6 +22,8 @@ interface Props {
   title?: string;
   description?: string;
   image?: string;
+  // What the share image shows, for screen readers on X, LinkedIn and others
+  imageAlt?: string;
   type?: 'website' | 'article';
   noindex?: boolean;
   // false on pages that exist in one language only (account, login…)
@@ -35,7 +37,8 @@ const tr = t(lang);
 const {
   title,
   description = tr.description,
-  image = '/og/default.png',
+  image = '/og/default.jpg',
+  imageAlt,
   type = 'website',
   noindex = false,
   translated = true,
@@ -57,6 +60,7 @@ const googleVerification = import.meta.env.GOOGLE_SITE_VERIFICATION;
 const bingVerification = import.meta.env.BING_SITE_VERIFICATION;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL(image, Astro.site);
+const ogImageAlt = imageAlt ?? fullTitle;
 const alternates = translated ? LANGS.map((l) => ({ l, href: new URL(switchPath(Astro.url.pathname, l), Astro.site) })) : [];
 ---
 
@@ -83,11 +87,18 @@ const alternates = translated ? LANGS.map((l) => ({ l, href: new URL(switchPath(
     <meta property="og:description" content={metaDescription} />
     <meta property="og:url" content={canonical} />
     <meta property="og:image" content={ogImage} />
+    <meta property="og:image:secure_url" content={ogImage} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content={ogImageAlt} />
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:locale" content={lang === 'hi' ? 'hi_IN' : 'en_GB'} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={metaDescription} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
     <meta name="theme-color" content="#faf9f5" />
     {jsonld && <script type="application/ld+json" set:html={JSON.stringify(jsonld).replace(/</g, '\\u003c')} />}
     <slot name="head" />
@@ -117,12 +128,14 @@ const alternates = translated ? LANGS.map((l) => ({ l, href: new URL(switchPath(
       import { initReveal } from '../scripts/reveal';
       import { initUi } from '../scripts/ui';
       import { initMaps } from '../scripts/map';
+      import { initShare } from '../scripts/share';
 
       document.addEventListener('astro:page-load', () => {
         initSketch();
         initReveal();
         initUi();
         initMaps();
+        initShare();
       });
     </script>
   </body>

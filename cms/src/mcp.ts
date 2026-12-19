@@ -10,7 +10,7 @@ import { isAdmin, isAdminField } from './access'
 import { BLOCK_GUIDE, blockFields, blockNode, checkBlocks, csvToolParameters, csvUpload, extractBlocks, type ParsedBlock } from './mcpBlocks'
 import { TOPIC_OPTIONS, TYPE_OPTIONS } from './taxonomy'
 
-// Claude (Claude Code, Claude Desktop, claude.ai) connects here over MCP at /cms-api/mcp with an API
+// Claude (Claude Code, Claude Desktop, claude.ai) or Codex connects here over MCP at /cms-api/mcp with an API
 // key that an admin creates under MCP → API Keys. A key acts as the account it is bound to, with that
 // account's normal permissions. The tools below only ever save drafts: a person publishes from the
 // admin panel. Pieces by an author account also go through the review in src/review.ts.
